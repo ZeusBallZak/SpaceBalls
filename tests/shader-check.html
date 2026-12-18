@@ -1,0 +1,200 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>shader-check</title>
+</head>
+<body>
+  <pre id="log">running…</pre>
+  <script type="module">
+    import {
+      DEPTH_VS_SRC,
+      depthFragSource,
+      TRAIL_VS,
+      TRAIL_FS,
+      FIREBALL_VS,
+      FIREBALL_FS,
+      STAR_VS,
+      STAR_FS,
+      GLOW_VS,
+      GLOW_FS,
+      WAVE_VS,
+      WAVE_FS,
+      MUSHROOM_VS,
+      MUSHROOM_FS,
+      LIGHTNING_VS,
+      LIGHTNING_FS,
+      BOTTLE_VS,
+      BOTTLE_FS,
+      GLASS_VS,
+      GLASS_FS,
+      PROTEIN_VS,
+      PROTEIN_FS,
+      FAN_VS,
+      FAN_FS,
+      SHIP_VS,
+      SHIP_FS,
+      BLUEFILTER_VS,
+      BLUEFILTER_FS,
+      ARROW_VS,
+      ARROW_FS,
+      HEART_VS,
+      HEART_FS,
+      BOOMERANG_VS,
+      BOOMERANG_FS,
+      WATER_VS,
+      WATER_FS,
+      KITTY_VS,
+      KITTY_FS,
+      ROODOUKEN_VS,
+      ROODOUKEN_FS,
+      LEAF_VS,
+      LEAF_FS,
+      RIFT_VS,
+      RIFT_FS,
+      SPIN_VS,
+      SPIN_FS,
+      ASCENSION_VS,
+      ASCENSION_FS,
+      LOADING_VS,
+      LOADING_FS,
+      SAKURA_VS,
+      SAKURA_FS,
+      SAKURA_PETAL_VS,
+      SAKURA_PETAL_FS,
+      DISCO_VS,
+      DISCO_FS,
+      DISCO_BEAM_VS,
+      DISCO_BEAM_FS,
+      FAUNA_VS,
+      FAUNA_FS,
+      GLITCH_VS,
+      GLITCH_FS,
+      GLITCH_BOLT_VS,
+      GLITCH_BOLT_FS,
+      ICE_VS,
+      ICE_FS,
+      FREEZE_BEAM_VS,
+      FREEZE_BEAM_FS,
+      BEE_VS,
+      BEE_FS,
+      BUZZ_LIME_VS,
+      BUZZ_LIME_FS,
+      ROBOTO_VS,
+      ROBOTO_FS,
+      CHARLIE_VS,
+      CHARLIE_FS,
+      DUMPLING_VS,
+      DUMPLING_FS,
+      NUKE_VS,
+      NUKE_FS,
+      COIN_VS,
+      COIN_FS,
+      STAR_POWER_VS,
+      STAR_POWER_FS,
+      OOOCOLORS_VS,
+      OOOCOLORS_FS,
+      SNOW_VS,
+      SNOW_FS,
+      RAIN_VS,
+      RAIN_FS,
+      PLANET_VS,
+      PLANET_PROGRAMS,
+    } from '../src/shaders.js';
+    import { EXT_SPRITE_VS, EXT_SPRITE_FS, EXTPLANT_VS, EXTPLANT_FS, EXTOBJ_VS, EXTOBJ_FS, EXTANIMAL_VS, EXTANIMAL_FS, EXTLOOK_VS, EXTLOOK_FS, EXT_FILTER_VS, EXT_FILTER_FS } from '../src/ext_shaders.js';
+
+    const logEl = document.getElementById('log');
+    const lines = [];
+    const canvas = document.createElement('canvas');
+    const gl = canvas.getContext('webgl2');
+
+    function check(label, vs, fs) {
+      if (!gl) return lines.push('FAIL ' + label + ': no webgl2');
+      const t0 = performance.now();
+      const compile = (type, src) => {
+        const sh = gl.createShader(type);
+        gl.shaderSource(sh, src);
+        gl.compileShader(sh);
+        if (!gl.getShaderParameter(sh, gl.COMPILE_STATUS)) {
+          const msg = gl.getShaderInfoLog(sh);
+          gl.deleteShader(sh);
+          return { err: msg };
+        }
+        return { sh };
+      };
+      const v = compile(gl.VERTEX_SHADER, vs);
+      if (v.err) return lines.push('FAIL ' + label + ' VS: ' + v.err);
+      const f = compile(gl.FRAGMENT_SHADER, fs);
+      if (f.err) return lines.push('FAIL ' + label + ' FS: ' + f.err);
+      const prog = gl.createProgram();
+      gl.attachShader(prog, v.sh);
+      gl.attachShader(prog, f.sh);
+      gl.linkProgram(prog);
+      if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) {
+        return lines.push('FAIL ' + label + ' link: ' + gl.getProgramInfoLog(prog));
+      }
+      lines.push('PASS ' + label + ' (' + Math.round(performance.now() - t0) + ' ms)');
+    }
+
+    check('ext-sprite-billboards', EXT_SPRITE_VS, EXT_SPRITE_FS);
+    check('ext-plant-meshes', EXTPLANT_VS, EXTPLANT_FS);
+    check('ext-3d-objects', EXTOBJ_VS, EXTOBJ_FS);
+    check('ext-animals', EXTANIMAL_VS, EXTANIMAL_FS);
+    check('ext-makeover-looks', EXTLOOK_VS, EXTLOOK_FS);
+    check('ext-screen-filters', EXT_FILTER_VS, EXT_FILTER_FS);
+    check('depth-2d-luminance-alpha', DEPTH_VS_SRC, depthFragSource(false, false));
+    check('depth-2d-float32', DEPTH_VS_SRC, depthFragSource(false, true));
+    check('depth-array-luminance-alpha', DEPTH_VS_SRC, depthFragSource(true, false));
+    check('depth-array-float32', DEPTH_VS_SRC, depthFragSource(true, true));
+    check('trail-ribbon', TRAIL_VS, TRAIL_FS);
+    check('fireball-flame-sprites', FIREBALL_VS, FIREBALL_FS);
+    check('star-solid', STAR_VS, STAR_FS);
+    check('star-glow', GLOW_VS, GLOW_FS);
+    check('imploder-wave-shells', WAVE_VS, WAVE_FS);
+    check('mushroom-red-spots', MUSHROOM_VS, MUSHROOM_FS);
+    check('lightning-bolt-ribbon', LIGHTNING_VS, LIGHTNING_FS);
+    check('beer-bottle-label', BOTTLE_VS, BOTTLE_FS);
+    check('glass-shards', GLASS_VS, GLASS_FS);
+    check('protein-bar-bites', PROTEIN_VS, PROTEIN_FS);
+    check('blue-screen-filter', BLUEFILTER_VS, BLUEFILTER_FS);
+    check('cupid-arrow', ARROW_VS, ARROW_FS);
+    check('love-heart', HEART_VS, HEART_FS);
+    check('boomerang-spin', BOOMERANG_VS, BOOMERANG_FS);
+    check('flood-water', WATER_VS, WATER_FS);
+    check('kitty-planet', KITTY_VS, KITTY_FS);
+    check('roodooken-fireball', ROODOUKEN_VS, ROODOUKEN_FS);
+    check('star-power-sun', STAR_POWER_VS, STAR_POWER_FS);
+    check('handheld-fan', FAN_VS, FAN_FS);
+    check('ship-hull-weathering', SHIP_VS, SHIP_FS);
+    check('autumn-leaf', LEAF_VS, LEAF_FS);
+    check('rift-tear', RIFT_VS, RIFT_FS);
+    check('spin-vortex', SPIN_VS, SPIN_FS);
+    check('ascension-beam', ASCENSION_VS, ASCENSION_FS);
+    check('loading-ring', LOADING_VS, LOADING_FS);
+    check('sakura-tree', SAKURA_VS, SAKURA_FS);
+    check('sakura-petal', SAKURA_PETAL_VS, SAKURA_PETAL_FS);
+    check('disco-planet', DISCO_VS, DISCO_FS);
+    check('disco-beam', DISCO_BEAM_VS, DISCO_BEAM_FS);
+    check('flood-fauna', FAUNA_VS, FAUNA_FS);
+    check('glitch-planet', GLITCH_VS, GLITCH_FS);
+    check('glitch-bolt', GLITCH_BOLT_VS, GLITCH_BOLT_FS);
+    check('ice-crystal', ICE_VS, ICE_FS);
+    check('freeze-beam', FREEZE_BEAM_VS, FREEZE_BEAM_FS);
+    check('buzz-bee', BEE_VS, BEE_FS);
+    check('buzz-lime', BUZZ_LIME_VS, BUZZ_LIME_FS);
+    check('roboto-mecha', ROBOTO_VS, ROBOTO_FS);
+    check('charlie-bulldog', CHARLIE_VS, CHARLIE_FS);
+    check('dumpling', DUMPLING_VS, DUMPLING_FS);
+    check('nuke-mushroom', NUKE_VS, NUKE_FS);
+    check('abundance-coin', COIN_VS, COIN_FS);
+    check('ooo-colors-filter', OOOCOLORS_VS, OOOCOLORS_FS);
+    check('snowflakes', SNOW_VS, SNOW_FS);
+    check('rain-streaks', RAIN_VS, RAIN_FS);
+    for (const prog of PLANET_PROGRAMS) check('planet-' + prog.key, PLANET_VS, prog.source);
+
+    const failed = lines.filter((l) => l.startsWith('FAIL')).length;
+    document.title = failed === 0 ? 'SHADER-CHECK-OK' : 'SHADER-CHECK-FAILED';
+    logEl.textContent = lines.join('\n');
+  </script>
+</body>
+</html>

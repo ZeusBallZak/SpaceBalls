@@ -1,0 +1,332 @@
+// Procedural 3D meshes for extended-arsenal thrown / bouncing objects:
+// Bowling Ball, whole Coconut + cracked Coconut halves, Beach Ball, Gumball,
+// Pumpkin and Asteroid / shards. Each mesh is a non-indexed triangle list with
+// pos3 + normal3 + part1 (material slot used by the EXTOBJ shader in
+// src/ext_shaders.js). Local space: unit-radius object centred at the origin
+// (pumpkin stem sticks up above +Y; coconut halves are bowls opening toward +Y).
+//
+// The procedural surface detail (marble swirls, coir fibres, beach-ball panels,
+// pumpkin ribs / carved face, cratered rock) lives in the EXTOBJ fragment
+// shader; geometry supplies the silhouettes, actual finger-hole indents, ribbed
+// pumpkin rind and the lumpy displaced coconut / asteroid shells.
+
+const TAU = Math.PI * 2;
+
+// ------------------------------------------------------------------ utils ----
+const norm3 = (x, y, z) => {
+  const l = Math.hypot(x, y, z) || 1;
+  return [x / l, y / l, z / l];
+};
+function hash3(x, y, z) {
+  const s = Math.sin(x * 127.1 + y * 311.7 + z * 74.7) * 43758.5453;
+  return s - Math.floor(s);
+}
+// Smooth 3D value noise (deterministic, used for geometry displacement).
+function vnoise3(x, y, z) {
+  const ix = Math.floor(x), iy = Math.floor(y), iz = Math.floor(z);
+  let fx = x - ix, fy = y - iy, fz = z - iz;
+  fx = fx * fx * (3 - 2 * fx); fy = fy * fy * (3 - 2 * fy); fz = fz * fz * (3 - 2 * fz);
+  const h = (dx, dy, dz) => hash3(ix + dx + 0.13, iy + dy + 0.27, iz + dz + 0.41);
+  const x00 = h(0, 0, 0) + (h(1, 0, 0) - h(0, 0, 0)) * fx;
+  const x10 = h(0, 1, 0) + (h(1, 1, 0) - h(0, 1, 0)) * fx;
+  const x01 = h(0, 0, 1) + (h(1, 0, 1) - h(0, 0, 1)) * fx;
+  const x11 = h(0, 1, 1) + (h(1, 1, 1) - h(0, 1, 1)) * fx;
+  const y0 = x00 + (x10 - x00) * fy;
+  const y1 = x01 + (x11 - x01) * fy;
+  return y0 + (y1 - y0) * fz;
+}
+
+function makeBuilder() {
+  const positions = [], normals = [], parts = [];
+  const push = (p, n, part) => {
+    positions.push(p[0], p[1], p[2]);
+    normals.push(n[0], n[1], n[2]);
+    parts.push(part);
+  };
+  const finish = () => ({
+    positions: new Float32Array(positions),
+    normals: new Float32Array(normals),
+    parts: new Float32Array(parts),
+    count: positions.length / 3,
+  });
+  return { push, finish };
+}
+
+// Generic parametric sphere-like grid: surf(u, v) -> [x,y,z] with u = longitude
+// 0..1, v = polar 0 (top/+Y) .. 1 (bottom/-Y). Normals come from finite
+// differences on the grid so displaced / ribbed shapes shade smoothly.
+function addSurfSphere(b, surf, { segs = 24, rings = 16, part = 0, radialFallback = true } = {}) {
+  const P = [], N = [];
+  for (let j = 0; j <= rings; j++) {
+    const rowP = [], rowN = [];
+    for (let i = 0; i <= segs; i++) rowP.push(surf(i / segs, j / rings));
+    P.push(rowP);
+  }
+  for (let j = 0; j <= rings; j++) {
+    const rowN = [];
+    for (let i = 0; i <= segs; i++) {
+      const px = P[j][i];
+      let nx, ny, nz;
+      if (radialFallback && (j === 0 || j === rings)) {
+        const l = Math.hypot(px[0], px[1], px[2]) || 1;
+        nx = px[0] / l; ny = px[1] / l; nz = px[2] / l;
+      } else {
+        const jm = Math.max(0, j - 1), jp = Math.min(rings, j + 1);
+        const im = (i - 1 + segs) % segs, ip = (i + 1) % segs;
+        const pu = [P[j][(i + 1) % segs][0] - P[j][im][0], P[j][(i + 1) % segs][1] - P[j][im][1], P[j][(i + 1) % segs][2] - P[j][im][2]];
+        const pv = [P[jp][i][0] - P[jm][i][0], P[jp][i][1] - P[jm][i][1], P[jp][i][2] - P[jm][i][2]];
+        nx = pu[1] * pv[2] - pu[2] * pv[1];
+        ny = pu[2] * pv[0] - pu[0] * pv[2];
+        nz = pu[0] * pv[1] - pu[1] * pv[0];
+        const l = Math.hypot(nx, ny, nz) || 1;
+        nx /= l; ny /= l; nz /= l;
+        // keep the normal pointing outward (away from the origin)
+        if (nx * px[0] + ny * px[1] + nz * px[2] < 0) { nx = -nx; ny = -ny; nz = -nz; }
+      }
+      rowN.push([nx, ny, nz]);
+    }
+    N.push(rowN);
+  }
+  for (let j = 0; j < rings; j++) {
+    for (let i = 0; i < segs; i++) {
+      const a = [P[j][i], N[j][i]], bq = [P[j][i + 1], N[j][i + 1]];
+      const c = [P[j + 1][i], N[j + 1][i]], d = [P[j + 1][i + 1], N[j + 1][i + 1]];
+      if (j === 0) {
+        b.push(a[0], a[1], part); b.push(c[0], c[1], part); b.push(d[0], d[1], part);
+      } else if (j === rings - 1) {
+        b.push(a[0], a[1], part); b.push(c[0], c[1], part); b.push(bq[0], bq[1], part);
+      } else {
+        b.push(a[0], a[1], part); b.push(c[0], c[1], part); b.push(bq[0], bq[1], part);
+        b.push(bq[0], bq[1], part); b.push(c[0], c[1], part); b.push(d[0], d[1], part);
+      }
+    }
+  }
+}
+
+function sphereSurf(rx = 1, ry = 1, rz = 1, radial = null) {
+  return (u, v) => {
+    const th = u * TAU, ph = v * Math.PI;
+    const sp = Math.sin(ph), cp = Math.cos(ph);
+    const x = Math.cos(th) * sp, y = cp, z = Math.sin(th) * sp;
+    const r = radial ? radial(x, y, z) : 1;
+    return [x * r * rx, y * r * ry, z * r * rz];
+  };
+}
+
+// ----------------------------------------------------------- bowling ball ----
+export const BOWLING_HOLES = [
+  { c: norm3(-0.34, 0.12, 1.0), r: 0.155, d: 0.13 }, // left finger
+  { c: norm3(0.34, 0.12, 1.0), r: 0.155, d: 0.13 },  // right finger
+  { c: norm3(0.0, -0.42, 0.95), r: 0.185, d: 0.15 }, // thumb
+];
+export function buildBowlingBallMesh() {
+  const b = makeBuilder();
+  const surf = sphereSurf(1, 1, 1, (x, y, z) => {
+    let indent = 0;
+    for (const h of BOWLING_HOLES) {
+      const dist = Math.hypot(x - h.c[0], y - h.c[1], z - h.c[2]);
+      // smooth drill: flat-ish bottom, steep wall at the rim
+      const t = 1 - Math.min(1, Math.max(0, (dist - h.r * 0.42) / (h.r * 0.58)));
+      indent = Math.max(indent, t * t * (3 - 2 * t) * h.d);
+    }
+    return 1 - indent;
+  });
+  addSurfSphere(b, surf, { segs: 40, rings: 28 });
+  return b.finish();
+}
+
+// ----------------------------------------------------------------- coconut ---
+export const COCONUT_EYES = [
+  norm3(-0.22, 0.78, 0.58),
+  norm3(0.22, 0.78, 0.58),
+  norm3(0.0, 0.62, 0.78),
+];
+export function buildCoconutMesh() {
+  const b = makeBuilder();
+  const surf = sphereSurf(0.95, 1.04, 0.95, (x, y, z) => {
+    const n1 = vnoise3(x * 2.4 + 1.7, y * 2.4 + 4.1, z * 2.4 + 0.3) - 0.5;
+    const n2 = vnoise3(x * 5.3 + 4.2, y * 5.3 + 0.7, z * 5.3 + 2.6) - 0.5;
+    // slightly flatten the top/bottom poles like a real coconut
+    const pole = 1 - 0.035 * Math.pow(Math.abs(y), 6);
+    return pole * (1 + 0.11 * n1 + 0.05 * n2);
+  });
+  addSurfSphere(b, surf, { segs: 34, rings: 24 });
+  return b.finish();
+}
+
+// Cracked coconut half: a thick hemispherical bowl opening toward +Y:
+// part 0 = shaggy brown husk outside, part 1 = creamy white flesh inside,
+// part 2 = cut rim showing the shell thickness.
+export function buildCoconutHalfMesh() {
+  const b = makeBuilder();
+  const rx = 0.95, ry = 1.0, rz = 0.95; // outer radii
+  const inner = 0.84;
+  const segs = 30, rings = 12;
+  // outer shell: v goes from equator (y = 0) down to south pole (y = -ry)
+  const outerP = (i, j) => {
+    const th = (i / segs) * TAU;
+    const ph = (j / rings) * (Math.PI / 2); // 0 equator .. PI/2 south pole
+    const cp = Math.cos(ph), sp = Math.sin(ph);
+    const nx = Math.cos(th), nz = Math.sin(th);
+    const bump = 1 + 0.05 * (vnoise3(nx * cp * 2.7 + 1.3, -sp * 2.7 + 2.1, nz * cp * 2.7 + 4.4) - 0.5);
+    return [nx * cp * rx * bump, -sp * ry * bump, nz * cp * rz * bump];
+  };
+  const innerP = (i, j) => {
+    const th = (i / segs) * TAU;
+    const ph = (j / rings) * (Math.PI / 2);
+    const cp = Math.cos(ph), sp = Math.sin(ph);
+    return [Math.cos(th) * cp * rx * inner, -sp * ry * inner, Math.sin(th) * cp * rz * inner];
+  };
+  const nOut = (i, j) => {
+    const th = (i / segs) * TAU, ph = (j / rings) * (Math.PI / 2);
+    const cp = Math.cos(ph), sp = Math.sin(ph);
+    return norm3(Math.cos(th) * cp, -sp, Math.sin(th) * cp);
+  };
+  for (let j = 0; j < rings; j++) {
+    for (let i = 0; i < segs; i++) {
+      // outer husk (outward normals)
+      const a = outerP(i, j), bq = outerP(i + 1, j), c = outerP(i, j + 1), d = outerP(i + 1, j + 1);
+      const na = nOut(i, j), nb = nOut(i + 1, j), nc = nOut(i, j + 1), nd = nOut(i + 1, j + 1);
+      b.push(a, na, 0); b.push(bq, nb, 0); b.push(c, nc, 0);
+      b.push(bq, nb, 0); b.push(d, nd, 0); b.push(c, nc, 0);
+      // inner flesh (normals point inward / up into the bowl)
+      const ia = innerP(i, j), ib = innerP(i + 1, j), ic = innerP(i, j + 1), id = innerP(i + 1, j + 1);
+      const t = (j + 0.5) / rings;
+      const nIn = norm3(-Math.cos((i / segs) * TAU) * Math.cos(t * Math.PI / 2), Math.sin(t * Math.PI / 2) * 0.9, -Math.sin((i / segs) * TAU) * Math.cos(t * Math.PI / 2));
+      b.push(ia, nIn, 1); b.push(ic, nIn, 1); b.push(ib, nIn, 1);
+      b.push(ib, nIn, 1); b.push(ic, nIn, 1); b.push(id, nIn, 1);
+    }
+  }
+  // rim annulus at y = 0 between the inner and outer shells (thickness)
+  for (let i = 0; i < segs; i++) {
+    const a = outerP(i, 0), bq = outerP(i + 1, 0), c = innerP(i, 0), d = innerP(i + 1, 0);
+    const up = [0, 1, 0];
+    b.push(a, up, 2); b.push(c, up, 2); b.push(bq, up, 2);
+    b.push(bq, up, 2); b.push(c, up, 2); b.push(d, up, 2);
+  }
+  return b.finish();
+}
+
+// --------------------------------------------------------------- beach ball ---
+export function buildBeachBallMesh() {
+  const b = makeBuilder();
+  addSurfSphere(b, sphereSurf(1, 1, 1), { segs: 30, rings: 20 });
+  return b.finish();
+}
+
+// ------------------------------------------------------------------ gumball ---
+export function buildGumballMesh() {
+  const b = makeBuilder();
+  addSurfSphere(b, sphereSurf(1, 1, 1), { segs: 16, rings: 11 });
+  return b.finish();
+}
+
+// ------------------------------------------------------------------ pumpkin ---
+export const PUMPKIN_RIBS = 10;
+export function buildPumpkinMesh() {
+  const b = makeBuilder();
+  const surf = (u, v) => {
+    const th = u * TAU, ph = v * Math.PI;
+    const sp = Math.sin(ph), cp = Math.cos(ph);
+    // lobes are a radial modulation of the section: a real ribbed silhouette
+    const rib = 1 + 0.075 * Math.cos(th * PUMPKIN_RIBS) * Math.pow(Math.max(0, sp), 0.55);
+    const squat = 0.8 + 0.06 * cp; // slightly flatter bottom
+    const dimple = 1 - 0.10 * Math.exp(-cp * cp * 26.0); // stem hollow at the top
+    return [Math.cos(th) * sp * rib * 1.02, cp * squat * dimple, Math.sin(th) * sp * rib * 1.02];
+  };
+  addSurfSphere(b, surf, { segs: 40, rings: 24 });
+  // curved woody stem on top (part 1)
+  const stemPts = [
+    [0, 0.62, 0, 0.10],
+    [0.02, 0.72, 0.01, 0.075],
+    [0.06, 0.84, 0.03, 0.062],
+    [0.12, 0.95, 0.06, 0.085],
+  ];
+  const seg = 8;
+  const ringAt = (p, ang) => {
+    const c = Math.cos(ang), s = Math.sin(ang);
+    return [p[0] + c * p[3], p[1], p[2] + s * p[3]];
+  };
+  for (let k = 0; k < stemPts.length - 1; k++) {
+    const A = stemPts[k], B = stemPts[k + 1];
+    for (let i = 0; i < seg; i++) {
+      const a0 = (i / seg) * TAU, a1 = ((i + 1) / seg) * TAU;
+      const A0 = ringAt(A, a0), A1 = ringAt(A, a1), B0 = ringAt(B, a0), B1 = ringAt(B, a1);
+      const n0 = norm3(Math.cos(a0), 0.18, Math.sin(a0)), n1 = norm3(Math.cos(a1), 0.18, Math.sin(a1));
+      b.push(A0, n0, 1); b.push(B0, n0, 1); b.push(A1, n1, 1);
+      b.push(A1, n1, 1); b.push(B0, n0, 1); b.push(B1, n1, 1);
+    }
+  }
+  // top of stem cap (dark cut surface)
+  const top = stemPts[stemPts.length - 1];
+  const center = [top[0], top[1] + 0.01, top[2]];
+  for (let i = 0; i < seg; i++) {
+    const a0 = (i / seg) * TAU, a1 = ((i + 1) / seg) * TAU;
+    b.push(center, [0, 1, 0], 1);
+    b.push(ringAt(top, a0), [0, 1, 0], 1);
+    b.push(ringAt(top, a1), [0, 1, 0], 1);
+  }
+  return b.finish();
+}
+
+// ----------------------------------------------------------------- asteroid ---
+// Lumpy displaced rock: domain-warped value noise + ridged creases (crater
+// texture itself is procedural in the shader).
+export function buildAsteroidMesh() {
+  const b = makeBuilder();
+  const surf = (u, v) => {
+    const th = u * TAU, ph = v * Math.PI;
+    const sp = Math.sin(ph), cp = Math.cos(ph);
+    const x = Math.cos(th) * sp, y = cp, z = Math.sin(th) * sp;
+    const n1 = vnoise3(x * 1.7 + 3.1, y * 1.7 + 1.7, z * 1.7 + 5.2);
+    const n2 = vnoise3(x * 3.4 + 1.1, y * 3.4 + 7.3, z * 3.4 + 2.9);
+    const ridge = 1 - Math.abs(n2 * 2 - 1);
+    const n3 = vnoise3(x * 6.5 + 4.4, y * 6.5 + 2.2, z * 6.5 + 8.1) - 0.5;
+    const r = 0.86 + 0.22 * n1 + 0.13 * ridge + 0.07 * n3;
+    return [x * r * 1.08, y * r * 0.86, z * r * 0.95];
+  };
+  addSurfSphere(b, surf, { segs: 26, rings: 18 });
+  return b.finish();
+}
+
+// ----------------------------------------------------------------- matrices --
+// M = T(x,y,z) * Ry(yaw) * Rx(spin) * S(radius), column-major 16 floats.
+export function writeExtObjectMatrix(out, x, y, z, radius, yaw, spin) {
+  const s = radius;
+  const cy = Math.cos(yaw), sy = Math.sin(yaw);
+  const cx = Math.cos(spin), sx = Math.sin(spin);
+  // column 0 = Ry*Rx * (1,0,0) = (cy, 0, -sy)
+  out[0] = cy * s; out[1] = 0; out[2] = -sy * s; out[3] = 0;
+  // column 1 = Ry*Rx * (0,1,0) = (sy*sx, cx, cy*sx)
+  out[4] = sy * sx * s; out[5] = cx * s; out[6] = cy * sx * s; out[7] = 0;
+  // column 2 = Ry*Rx * (0,0,1) = (sy*cx, -sx, cy*cx)
+  out[8] = sy * cx * s; out[9] = -sx * s; out[10] = cy * cx * s; out[11] = 0;
+  out[12] = x; out[13] = y; out[14] = z; out[15] = 1;
+  return out;
+}
+
+export function extObjectMatrix(x, y, z, radius, yaw = 0, spin = 0) {
+  return writeExtObjectMatrix(new Float32Array(16), x, y, z, radius, yaw, spin);
+}
+
+// Maps projectile behavior strings to EXTOBJ kind ids / mesh keys / defaults.
+export const EXT_OBJECT_KIND = {
+  bowling: 0,
+  coconut: 1,
+  coconutHalf: 2,
+  beachball: 3,
+  gumball: 4,
+  pumpkin: 5,
+  asteroid: 6,
+  asteroidShard: 6,
+};
+export const EXT_OBJECT_MESH = {
+  bowling: 'bowling',
+  coconut: 'coconut',
+  coconutHalf: 'coconutHalf',
+  beachball: 'beachball',
+  gumball: 'gumball',
+  pumpkin: 'pumpkin',
+  asteroid: 'asteroid',
+  asteroidShard: 'asteroid',
+};
