@@ -1200,6 +1200,7 @@ function updateActors(g, ext, dt, fy, time) {
       const tx = t ? t.x - a.side * 0.72 : 0;
       a.x = sx + (tx - sx) * k;
       if (t) a.z = t.z;
+      if (a.kind === 'samurai') a.walkPhase = (a.walkPhase || 0) + dt * 12;
       if (a.kind === 'kaiju') {
         // stomp rings on each step + stop-motion step index for the 3D kaiju
         const step = Math.floor(k * 7);
@@ -1234,41 +1235,36 @@ function updateActors(g, ext, dt, fy, time) {
       // walk / wander off after the strike
       const after = a.age - a.strikeTime;
       a.x += a.side * (a.kind === 'kaiju' ? 0.7 : 1.5) * dt;
+      if (a.kind === 'samurai') {
+        // Step back while bowing to the sliced planet, then turn around (see
+        // `a.turn` below) and march off with a forward stride.
+        a.walkPhase = (a.walkPhase || 0) + dt * (after > 0.58 ? 11 : -8);
+      }
       if (a.kind === 'kaiju') a.walkStep = 7 + Math.floor(after / 0.16);
       if (a.kind === 'kaiju' && after > 0.45 && after < 0.6) {
         for (let b = 0; b < 4; b++) fx(g, a.x, fy + 0.5 + b * 0.1, a.z, 0.2, [0.75, 0.85, 0.4], 0.55, SHAPE.ring, 0, 0.8);
       }
     }
-    // body visuals: Kaiju is a real 3D EXTANIMAL mesh drawn by ext_render.js;
-    // only the sprite-built Samurai actor emits billboard body sprites here.
+    // body visuals: both the Kaiju and the Samurai are real 3D EXTANIMAL meshes
+    // drawn by ext_render.js (like Roboto); here we only advance their
+    // animation state and emit the slash ring / bow glint sprite effects.
     if (a.kind === 'kaiju') {
       if (a.chompPulse > 0) a.chompPulse = Math.max(0, a.chompPulse - dt * 2.4);
     } else {
-      const x = a.x, z = a.z;
-      // armoured samurai: helmet, chest plate, shoulder guards, katana
-      const dir = a.side > 0 ? 1 : -1;
-      const bow = a.age > a.strikeTime + 0.3 ? 0.25 : 0;
-      const col = a.color;
-      fx(g, x, fy + 0.12, z, 0.16, C.dark, 0.98, SHAPE.square, 0, 1.4);
-      fx(g, x, fy + 0.44, z, 0.26, col, 0.98, SHAPE.square, 0, 1.35);
-      fx(g, x, fy + 0.48, z, 0.26, C.dark, 0.95, SHAPE.ring, 0, 1.0);
-      fx(g, x, fy + 0.72 - bow * 0.3, z, 0.2, col, 0.98, SHAPE.tri, 0, 1.15);
-      fx(g, x + dir * 0.02, fy + 0.87 - bow * 0.3, z, 0.09, C.gold, 0.95, SHAPE.tri, 0.5);
-      fx(g, x, fy + 0.5 - bow * 0.2, z + 0.2, 0.15, [0.65, 0.1, 0.12], 0.98, SHAPE.square, dir * 0.3, 1.3);
-      fx(g, x, fy + 0.5 - bow * 0.2, z - 0.2, 0.15, [0.65, 0.1, 0.12], 0.98, SHAPE.square, -dir * 0.3, 1.3);
-      // katana: sweeping slash during the strike, lowered afterwards
-      const slash = a.age < a.strikeTime ? 0 : a.age - a.strikeTime;
-      const ang = a.age < a.strikeTime ? -1.1 : -1.1 + Math.min(1, slash / 0.18) * 2.3;
-      fx(g, x + dir * 0.24, fy + 0.56, z + 0.16, 0.06, C.gold, 0.95, SHAPE.square, 0, 1.6);
-      for (let k = 0; k < 4; k++) {
-        fx(g, x + dir * (0.34 + k * 0.16 * Math.cos(ang - 0.4)), fy + 0.56 + k * 0.17 * Math.sin(ang), z + 0.16, 0.05 - k * 0.006, C.ice, 0.95, SHAPE.glow);
-      }
+      const slash = a.age - a.strikeTime;
+      // 3D samurai animation state: raised katana (armSwing 0) chops down
+      // through the strike pose (1), then the samurai bows after the slash
+      // and finally turns around (turn 0 -> 1) to march off.
+      a.armSwing = slash <= 0 ? 0 : smooth(clamp01(slash / 0.16));
+      a.bow = smooth(clamp01((slash - 0.3) / 0.25));
+      a.turn = smooth(clamp01((slash - 0.58) / 0.25));
       if (slash > 0 && slash < 0.22) {
         const k = slash / 0.22;
-        fx(g, x + dir * 0.7, fy + 0.55, z + 0.1, 0.5 * (1 - k * 0.4), C.white, 0.7 * (1 - k), SHAPE.ring, ang, 0.2);
+        const ang = -1.1 + Math.min(1, slash / 0.18) * 2.3;
+        fx(g, a.x + a.side * 0.7, fy + 0.55, a.z + 0.1, 0.5 * (1 - k * 0.4), C.white, 0.7 * (1 - k), SHAPE.ring, ang, 0.2);
       }
-      if (a.age > a.strikeTime + 0.45) {
-        fx(g, x, fy + 0.68, z, 0.06, C.white, 0.7 * clamp01(1 - (a.age - a.strikeTime - 0.45) / 0.5), SHAPE.glow);
+      if (slash > 0.45) {
+        fx(g, a.x, fy + 0.68, a.z, 0.06, C.white, 0.7 * clamp01(1 - (slash - 0.45) / 0.5), SHAPE.glow);
       }
     }
   }

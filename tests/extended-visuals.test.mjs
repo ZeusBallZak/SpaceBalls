@@ -17,7 +17,8 @@ import {
 } from '../src/ext_objects.js';
 import {
   buildGooseMesh, buildCatMesh, buildKaijuMesh, buildEelMesh, buildLuckyCatMesh,
-  buildFrogMesh, buildCoralFishMesh, EXT_ANIMAL, extAnimalMatrix, writeExtEelMatrix,
+  buildFrogMesh, buildCoralFishMesh, buildSamuraiMesh,
+  EXT_ANIMAL, extAnimalMatrix, writeExtEelMatrix,
 } from '../src/ext_animals.js';
 import { AudioFx, VOICE_LINES } from '../src/audio.js';
 import { EXTENDED_KEYS, EXTENDED_CONFIG } from '../src/extended_defs.js';
@@ -45,15 +46,17 @@ test('new GLSL ES 3.00 shaders cover sprite billboards, makeover looks and scree
     assert.ok(src.startsWith('#version 300 es'), `${name}: GLSL ES 3.00`);
     assert.ok(src.includes('precision highp float;'), `${name}: precision`);
   }
-  // 3D animals program (goose, cat, kaiju, eel, lucky cat, frog, coral fish):
-  // animated vertex shader + per-species procedural materials.
+  // 3D animals + Samurai program (goose, cat, kaiju, eel, lucky cat, frog,
+  // coral fish, samurai): animated vertex shader + per-species materials.
   for (const token of ['layout(location = 0) in vec3 aPosition', 'layout(location = 1) in vec3 aNormal', 'layout(location = 2) in vec3 aColor', 'layout(location = 3) in float aPart',
     'uniform mat4 uModel', 'uniform mat4 uViewProj', 'uniform float uTime', 'uniform float uSeed', 'uniform float uKind', 'uniform float uMouth', 'uniform float uWag', 'uniform float uWalk',
-    'uKind < 0.5', 'uKind < 1.5', 'uKind < 2.5', 'uKind < 3.5', 'uKind < 4.5', 'uKind < 5.5', 'GOOSE:', 'CAT:', 'KAIJU:', 'EEL:', 'LUCKY CAT:', 'FROG:', 'FISH:']) {
+    'uKind < 0.5', 'uKind < 1.5', 'uKind < 2.5', 'uKind < 3.5', 'uKind < 4.5', 'uKind < 5.5', 'uKind < 6.5', 'GOOSE:', 'CAT:', 'KAIJU:', 'EEL:', 'LUCKY CAT:', 'FROG:', 'FISH:', 'SAMURAI:',
+    'mix(-0.55, 1.95, clamp(uMouth, 0.0, 1.0))', 'clamp(uWag, 0.0, 1.0) * 0.42', 'part > 7.5 && part < 8.5', 'part > 8.5 && part < 9.5', 'part > 9.5 && part < 10.5', '(part > 3.5 && part < 5.5) || (part > 6.5 && part < 7.5)']) {
     assert.ok(EXTANIMAL_VS.includes(token), 'animal vertex shader has ' + token);
   }
   for (const token of ['uniform vec3 uCamPos', 'uniform vec3 uColor', 'uniform float uTime', 'uniform float uSeed', 'uniform float uKind', 'uniform float uAlpha',
-    'int kind = int(uKind + 0.5)', 'float hash31(vec3 p)', 'float noise3(vec3 p)', 'kind == 0', 'kind == 1', 'kind == 2', 'kind == 3', 'kind == 4', 'kind == 5', 'outColor = vec4(clamp(col, 0.0, 1.0), clamp(uAlpha, 0.0, 1.0));']) {
+    'int kind = int(uKind + 0.5)', 'float hash31(vec3 p)', 'float noise3(vec3 p)', 'kind == 0', 'kind == 1', 'kind == 2', 'kind == 3', 'kind == 4', 'kind == 5', 'kind == 6', 'SAMURAI:',
+    'glossy urushi lacquer plates', 'folded katana blade', 'float hamon =', 'crimson odoshi lacing', 'outColor = vec4(clamp(col, 0.0, 1.0), clamp(uAlpha, 0.0, 1.0));']) {
     assert.ok(EXTANIMAL_FS.includes(token), 'animal fragment shader has ' + token);
   }
   // 3D thrown/bouncing objects program: per-vertex material id, camera + object
@@ -165,18 +168,23 @@ test('shader-check page compiles the three new programs; scene/main wire the ext
   assert.ok(updSrc.includes('Real 3D objects / animals (EXTOBJ + EXTANIMAL programs'), 'extended_update skips 2D body sprites for 3D objects and the eel');
   assert.ok(updSrc.includes('no shower sprites here'), 'extended_update skips 2D shower sprites (3D gumballs + lucky cats)');
   assert.ok(updSrc.includes('Every Frog Rain frog is a real 3D EXTANIMAL frog mesh'), 'extended_update skips 2D frog sprites');
-  // 3D animals: EXTANIMAL program + seven uploaded meshes + draw loop
+  // 3D animals + Samurai: EXTANIMAL program + eight uploaded meshes + draw loop
   assert.ok(extRenderSrc.includes("R.animalProg = createProgram(gl, EXTANIMAL_VS, EXTANIMAL_FS, 'ext-animal');"), 'renderer creates the EXTANIMAL program');
-  for (const call of ['goose: uploadPlantMesh(gl, buildGooseMesh())', 'cat: uploadPlantMesh(gl, buildCatMesh())', 'kaiju: uploadPlantMesh(gl, buildKaijuMesh())', 'eel: uploadPlantMesh(gl, buildEelMesh())', 'luckycat: uploadPlantMesh(gl, buildLuckyCatMesh())', 'frog: uploadPlantMesh(gl, buildFrogMesh())', 'fish: uploadPlantMesh(gl, buildCoralFishMesh())']) {
+  for (const call of ['goose: uploadPlantMesh(gl, buildGooseMesh())', 'cat: uploadPlantMesh(gl, buildCatMesh())', 'kaiju: uploadPlantMesh(gl, buildKaijuMesh())', 'eel: uploadPlantMesh(gl, buildEelMesh())', 'luckycat: uploadPlantMesh(gl, buildLuckyCatMesh())', 'frog: uploadPlantMesh(gl, buildFrogMesh())', 'fish: uploadPlantMesh(gl, buildCoralFishMesh())', 'samurai: uploadPlantMesh(gl, buildSamuraiMesh())']) {
     assert.ok(extRenderSrc.includes(call), 'renderer uploads animal mesh ' + call);
   }
-  for (const call of ["drawAnimal('goose', EXT_ANIMAL.GOOSE", "drawAnimal('cat', EXT_ANIMAL.CAT", "drawAnimal('kaiju', EXT_ANIMAL.KAIJU", "drawAnimalMesh('eel', EXT_ANIMAL.EEL", "drawAnimal('luckycat', EXT_ANIMAL.LUCKYCAT", "drawAnimal('frog', EXT_ANIMAL.FROG", "drawAnimal('fish', EXT_ANIMAL.FISH"]) {
+  for (const call of ["drawAnimal('goose', EXT_ANIMAL.GOOSE", "drawAnimal('cat', EXT_ANIMAL.CAT", "drawAnimal('kaiju', EXT_ANIMAL.KAIJU", "drawAnimal('samurai', EXT_ANIMAL.SAMURAI", "drawAnimalMesh('eel', EXT_ANIMAL.EEL", "drawAnimal('luckycat', EXT_ANIMAL.LUCKYCAT", "drawAnimal('frog', EXT_ANIMAL.FROG", "drawAnimal('fish', EXT_ANIMAL.FISH"]) {
     assert.ok(extRenderSrc.includes(call), 'renderer draws 3D animal: ' + call);
   }
+  assert.ok(extRenderSrc.includes("const hasSamurai = actors && actors.some((a) => a.kind === 'samurai');"), 'renderer detects the Samurai actor');
   const worldSrc = read('src/extended_world.js');
   assert.ok(!worldSrc.includes('white goose: plump body'), 'no sprite-stack goose remains in extended_world.js');
   assert.ok(!worldSrc.includes('tuxedo cat: dark body'), 'no sprite-stack cat remains in extended_world.js');
   assert.ok(!worldSrc.includes('const stomp = Math.abs(Math.sin(a.age * 20)) * 0.04'), 'no sprite-stack kaiju remains in extended_world.js');
+  assert.ok(!worldSrc.includes('armoured samurai: helmet, chest plate, shoulder guards, katana'), 'no sprite-stack samurai remains in extended_world.js');
+  assert.ok(!worldSrc.includes("fx(g, x + dir * 0.24, fy + 0.56, z + 0.16, 0.06, C.gold"), 'no sprite-stack katana remains in extended_world.js');
+  assert.ok(worldSrc.includes('a.armSwing = slash <= 0 ? 0 : smooth(clamp01(slash / 0.16));') && worldSrc.includes('a.bow = smooth(clamp01((slash - 0.3) / 0.25));') && worldSrc.includes('a.turn = smooth(clamp01((slash - 0.58) / 0.25));'), 'samurai strike/bow/turn animation state drives the 3D mesh');
+  assert.ok(extRenderSrc.includes('const yaw = (a.yaw || 0) + clamp01(a.turn || 0) * Math.PI;'), 'renderer turns the samurai around after the bow');
   assert.ok(!updSrc.includes('fx(g, p.x - (p.vx / sp) * k * 0.07'), 'no sprite-stack eel remains in extended_update.js');
   assert.ok(scene.includes('    ext,\n  }) {'), 'renderView destructures ext');
   assert.ok(scene.includes('drawExtRenderer(this.extRenderer, {'));
@@ -263,7 +271,7 @@ test('3D plant meshes: Maple Tree, Willow Tree, Coral Reef and Cactus are real v
 });
 
 // --------------------------------------------------------- 3D animal models --
-test('3D animals: Goose, Cat, Kaiju, Slippery Eel, Lucky Cat, Frog and Coral fish are real procedural meshes (EXTANIMAL)', () => {
+test('3D animals + Samurai: Goose, Cat, Kaiju, Slippery Eel, Lucky Cat, Frog, Coral fish and Samurai are real procedural meshes (EXTANIMAL)', () => {
   const meshes = {
     goose: buildGooseMesh(),
     cat: buildCatMesh(),
@@ -272,11 +280,13 @@ test('3D animals: Goose, Cat, Kaiju, Slippery Eel, Lucky Cat, Frog and Coral fis
     luckycat: buildLuckyCatMesh(),
     frog: buildFrogMesh(),
     fish: buildCoralFishMesh(),
+    samurai: buildSamuraiMesh(),
   };
-  const minCount = { goose: 3000, cat: 3500, kaiju: 7000, eel: 1500, luckycat: 3000, frog: 2000, fish: 700 };
+  const minCount = { goose: 3000, cat: 3500, kaiju: 7000, eel: 1500, luckycat: 3000, frog: 2000, fish: 700, samurai: 4000 };
   const allowedParts = {
     goose: [0, 1, 2, 3, 4, 5, 6, 7], cat: [0, 1, 2, 3, 4, 5], kaiju: [0, 1, 2, 3, 4, 5, 6, 7],
     eel: [0, 1, 2], luckycat: [0, 1, 2, 3, 4, 5, 6], frog: [0, 1, 2], fish: [0, 1, 2],
+    samurai: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10],
   };
   for (const [name, m] of Object.entries(meshes)) {
     assert.ok(m.positions instanceof Float32Array && m.normals instanceof Float32Array && m.colors instanceof Float32Array && m.parts instanceof Float32Array, name + ': Float32 attributes');
@@ -313,9 +323,28 @@ test('3D animals: Goose, Cat, Kaiju, Slippery Eel, Lucky Cat, Frog and Coral fis
     if (name === 'luckycat') assert.ok(maxY > 0.4 && maxY < 0.55, 'lucky cat figurine height');
     if (name === 'frog') assert.ok(maxY > 0.09 && maxY < 0.16 && maxZ - minZ > 0.18, 'small squat frog');
     if (name === 'fish') assert.ok(maxZ - minZ > 0.15 && maxZ > 0.04 && minZ < -0.09, 'coral fish with tail fin');
+    if (name === 'samurai') {
+      // Humanoid ~1.75 m tall with helmet crest + raised katana, armoured
+      // shoulders spanning > 0.8 m, facing +Z like Roboto / the other actors.
+      assert.ok(maxY > 1.55 && maxY < 1.9, 'samurai with raised katana + crest is ~1.75 m tall (' + maxY.toFixed(2) + ')');
+      assert.ok(maxX - minX > 0.8 && maxX - minX < 1.2, 'samurai has broad shoulder guards (' + (maxX - minX).toFixed(2) + ')');
+      assert.ok(maxZ > 0.2 && minZ < -0.2, 'samurai is volumetric front-to-back');
+      const partZ = {};
+      for (let i = 0; i < m.count; i++) {
+        const p = m.parts[i];
+        if (!(p in partZ)) partZ[p] = { min: Infinity, max: -Infinity, minY: Infinity, maxY: -Infinity };
+        const z = m.positions[i * 3 + 2], y = m.positions[i * 3 + 1];
+        if (z < partZ[p].min) partZ[p].min = z; if (z > partZ[p].max) partZ[p].max = z;
+        if (y < partZ[p].minY) partZ[p].minY = y; if (y > partZ[p].maxY) partZ[p].maxY = y;
+      }
+      assert.ok(partZ[4].maxY > 1.65, 'katana blade rises above the helmet');
+      assert.ok(partZ[7].minY < 1.15 && partZ[7].maxY > 0.95, 'sword arm spans the shoulder pivot');
+      assert.ok(Math.abs(partZ[8].minY) < 0.01 && Math.abs(partZ[9].minY) < 0.01, 'both legs reach the ground (y=0)');
+      assert.ok(partZ[10].maxY < 1.05, 'left arm stays below the shoulder guard');
+    }
   }
-  // Kind ids 0..6 and matrix helpers.
-  assert.deepEqual(Object.values(EXT_ANIMAL), [0, 1, 2, 3, 4, 5, 6]);
+  // Kind ids 0..7 and matrix helpers.
+  assert.deepEqual(Object.values(EXT_ANIMAL), [0, 1, 2, 3, 4, 5, 6, 7]);
   const m = extAnimalMatrix(1, 2, 3, Math.PI / 2, 2);
   assert.ok(m instanceof Float32Array && m.length === 16);
   assert.ok(m[12] === 1 && m[13] === 2 && m[14] === 3 && m[15] === 1, 'animal matrix translation');

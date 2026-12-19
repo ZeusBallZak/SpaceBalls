@@ -1046,10 +1046,50 @@ void main() {
     float air = clamp(uWalk, 0.0, 1.0);
     p.y += air * 0.02 * smoothstep(0.0, 0.5, p.y);
     if (p.z < -0.03) p.z -= air * 0.025 * (1.0 - smoothstep(-0.09, -0.03, p.z));
-  } else {
+  } else if (uKind < 6.5) {
     // FISH: gentle tail swish
     float tail = 1.0 - smoothstep(-0.11, 0.02, p.z);
     p.x += sin(uTime * 12.0 + uSeed * 3.0 + p.z * 22.0) * 0.03 * tail;
+  } else {
+    // SAMURAI: marching legs, raised katana arm chopping forward at the
+    // strike, then a respectful bow of the upper body after the slash.
+    if (part > 7.5 && part < 8.5) {
+      float a = sin(uWalk) * 0.3;
+      float ca = cos(a), sa = sin(a);
+      vec2 q = vec2(p.y - 0.63, p.z);
+      p.y = 0.63 + q.x * ca - q.y * sa;
+      p.z = q.x * sa + q.y * ca;
+    } else if (part > 8.5 && part < 9.5) {
+      float a = -sin(uWalk) * 0.3;
+      float ca = cos(a), sa = sin(a);
+      vec2 q = vec2(p.y - 0.63, p.z);
+      p.y = 0.63 + q.x * ca - q.y * sa;
+      p.z = q.x * sa + q.y * ca;
+    } else if (part > 9.5 && part < 10.5) {
+      float a = sin(uWalk) * 0.24;
+      float ca = cos(a), sa = sin(a);
+      vec2 q = vec2(p.y - 0.95, p.z - 0.02);
+      p.y = 0.95 + q.x * ca - q.y * sa;
+      p.z = 0.02 + q.x * sa + q.y * ca;
+    }
+    // Sword arm + hilt + katana blade (parts 4, 5, 7) rotate around the right
+    // shoulder pivot (0.30, 0.92, 0.02): raised overhead (uMouth 0) -> chopped
+    // down and forward (uMouth 1).
+    if ((part > 3.5 && part < 5.5) || (part > 6.5 && part < 7.5)) {
+      float a = mix(-0.55, 1.95, clamp(uMouth, 0.0, 1.0));
+      float ca = cos(a), sa = sin(a);
+      vec2 q = vec2(p.y - 0.92, p.z - 0.02);
+      p.y = 0.92 + q.x * ca - q.y * sa;
+      p.z = 0.02 + q.x * sa + q.y * ca;
+    }
+    // Bow: everything above the legs leans forward around the waist (uWag).
+    if (part < 7.5 && uWag > 0.001) {
+      float a = clamp(uWag, 0.0, 1.0) * 0.42;
+      float ca = cos(a), sa = sin(a);
+      vec2 q = vec2(p.y - 0.7, p.z);
+      p.y = 0.7 + q.x * ca - q.y * sa;
+      p.z = q.x * sa + q.y * ca;
+    }
   }
   vec4 wp = uModel * vec4(p, 1.0);
   vWorldPos = wp.xyz;
@@ -1204,7 +1244,7 @@ void main() {
       base = mix(base, base * 0.42, spot * 0.75);
       col = base * (0.42 + 0.62 * ndl) + vec3(0.85, 1.0, 0.8) * (pow(sH, 38.0) * 0.42 + rim * 0.22);
     }
-  } else {
+  } else if (kind == 6) {
     // ---- FISH: striped body + fins tinted by uColor ----------------------------------
     if (vPart > 1.5 && vPart < 2.5) {
       col = base * (0.25 + 0.4 * ndl) + vec3(1.0) * pow(sH, 90.0) * 1.2;
@@ -1216,6 +1256,41 @@ void main() {
       vec3 body = mix(uColor, vec3(1.0, 0.97, 0.88), smoothstep(0.6, 0.92, band) * 0.65);
       body = mix(body, body * 0.5, (1.0 - smoothstep(-0.7, 0.0, vObjNormal.y)) * 0.22);
       col = body * (0.46 + 0.6 * ndl) + vec3(1.0) * pow(sH, 46.0) * 0.55 + vec3(0.85, 0.95, 1.0) * rim * 0.22;
+    }
+  } else {
+    // ---- SAMURAI: lacquered steel-blue armour like Roboto's mecha plates,
+    // crimson odoshi lacing, polished gold crest/medallions, glowing eye
+    // slits and a folded katana blade with a bright hamon wave. Part ids:
+    // 0 lacquer plates, 1 gold crest, 2 crimson lacing, 3 dark iron/cloth,
+    // 4 katana blade, 5 gold hilt fittings, 6 glowing eye slit, 7 sword arm,
+    // 8 left leg, 9 right leg, 10 left arm.
+    if (vPart > 5.5 && vPart < 6.5) {
+      float pulse = 0.85 + 0.15 * sin(uTime * 6.0 + uSeed);
+      col = base * (1.15 + 0.35 * pulse) + vec3(0.4, 0.7, 0.95) * 0.3;
+    } else if (vPart > 3.5 && vPart < 4.5) {
+      float hamon = 0.5 + 0.5 * sin(vObjPos.y * 64.0 + sin(vObjPos.z * 28.0 + uSeed) * 1.6);
+      vec3 steel = mix(vec3(0.58, 0.72, 0.92), vec3(1.0, 1.0, 1.0), smoothstep(0.4, 0.9, hamon));
+      col = steel * (0.42 + 0.62 * ndl) + vec3(0.9, 0.97, 1.0) * pow(sH, 90.0) * 1.35 + vec3(0.55, 0.8, 1.0) * rim * 0.35;
+    } else if ((vPart > 4.5 && vPart < 5.5) || (vPart > 0.5 && vPart < 1.5)) {
+      float glint = 0.82 + 0.18 * sin(vObjPos.y * 90.0 + uSeed * 2.0);
+      col = base * glint * (0.42 + 0.66 * ndl) + vec3(1.0, 0.9, 0.55) * pow(sH, 52.0) * 0.95 + vec3(1.0, 0.82, 0.4) * rim * 0.3;
+    } else if (vPart > 1.5 && vPart < 2.5) {
+      float weave = 0.5 + 0.5 * sin(vObjPos.y * 150.0 + vObjPos.x * 90.0);
+      col = base * (0.84 + 0.18 * weave) * (0.46 + 0.6 * ndl) + vec3(1.0, 0.72, 0.66) * pow(sH, 26.0) * 0.28 + base * rim * 0.16;
+    } else {
+      float bright = max(base.r, max(base.g, base.b));
+      float cloth = 1.0 - smoothstep(0.26, 0.42, bright);
+      if (cloth > 0.5) {
+        // dark indigo cloth sleeves, hakama, sandals and iron joints
+        float weave = hash31(floor(vObjPos * 110.0) + uSeed);
+        base *= 0.84 + 0.22 * weave;
+        col = base * (0.44 + 0.62 * ndl) + vec3(0.42, 0.56, 0.85) * rim * 0.24;
+      } else {
+        // glossy urushi lacquer plates (do, sode, shikoro, kusazuri, shin guards)
+        float grain = noise3(vObjPos * 24.0 + uSeed);
+        base *= 0.9 + 0.14 * grain;
+        col = base * (0.36 + 0.68 * ndl) + vec3(1.0, 0.98, 0.94) * pow(sH, 62.0) * 0.9 + vec3(0.6, 0.8, 1.0) * rim * 0.32;
+      }
     }
   }
   col = col / (1.0 + col * 0.08);

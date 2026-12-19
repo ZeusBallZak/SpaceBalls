@@ -1113,12 +1113,25 @@ test('Kaiju chomps and Samurai slices the aimed planet, then both leave', () => 
       const actor = h.game.ext.actors[0];
       assert.ok(Number.isFinite(actor.walkStep), 'kaiju: stop-motion walk step drives the 3D model');
     } else {
-      assert.ok(h.game.ext.vis.length > 5, key + ': actor drawn');
+      const actor = h.game.ext.actors[0];
+      assert.ok(Number.isFinite(actor.walkPhase), 'samurai: marching legs (walk phase) drive the 3D model');
+      assert.equal(actor.armSwing, 0, 'samurai: katana stays raised while approaching');
     }
-    step(h, 40, DT); // past strikeTime 0.7 s
+    step(h, 40, DT); // total 1.0 s, past strikeTime 0.7 s
     assert.ok(!h.game.planets.includes(p), key + ': target planet destroyed');
-    if (kind === 'kaiju') assert.ok(h.game.ext.actors[0].chompPulse > 0, 'kaiju: jaw chomp pulse drives the 3D model');
-    if (kind === 'samurai') assert.ok(h.game.ext.fxItems.length >= 1, 'samurai halves drift apart before bursting');
+    if (kind === 'kaiju') {
+      assert.ok(h.game.ext.actors[0].chompPulse > 0, 'kaiju: jaw chomp pulse drives the 3D model');
+    } else {
+      assert.ok(h.game.ext.fxItems.length >= 1, 'samurai halves drift apart before bursting');
+      assert.ok(h.game.ext.actors[0].armSwing >= 0.99, 'samurai: sword arm chops down through the strike pose');
+      step(h, 8, DT); // 1.13 s: after strikeTime + 0.3 s bow begins
+      const bowActor = h.game.ext.actors[0];
+      assert.ok(bowActor && bowActor.bow > 0.5, 'samurai: bows to the sliced planet after the slash');
+      assert.ok(bowActor.armSwing >= 0.99 && bowActor.turn === 0, 'samurai: katana stays lowered while still facing the planet');
+      step(h, 22, DT); // 1.5 s: turned around to march off
+      const leaveActor = h.game.ext.actors[0];
+      assert.ok(leaveActor && leaveActor.turn > 0.5 && leaveActor.turn <= 1, 'samurai: turns around to march away after the bow');
+    }
     step(h, 80, DT);
     assert.equal(h.game.ext.actors.length, 0, key + ': actor leaves');
   }

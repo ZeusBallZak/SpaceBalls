@@ -4187,12 +4187,13 @@ procedural 3D objects, built in `src/ext_objects.js` and shaded by the `EXTOBJ` 
   stem/ribs, asteroid lumpiness, behaviour-to-kind mapping and object matrix orthonormality), and the
   shader checks cover `EXTOBJ` tokens; `tests/shader-check.html` compiles `ext-3d-objects`.
 
-### 3D animals: Noodles the Goose, Purrcy the Cat, Kaiju and the rest
+### 3D animals: Noodles the Goose, Purrcy the Cat, Kaiju, the Samurai and the rest
 
-Every animal character is now a real animated 3D model like Charlie the bulldog (whose mesh/shader
-stay unchanged in `buildCharlie` / `CHARLIE_VS/FS`). The companion goose and cat, the giant Kaiju,
-Slippery Eel, Lucky Cat Shower figurines, Frog Rain frogs and Coral Reef's tiny fish are built in
-`src/ext_animals.js` and drawn by the `EXTANIMAL` program (`EXTANIMAL_VS/FS`, `uKind` 0-6):
+Every animal character and the Samurai actor are now real animated 3D models like Roboto and Charlie
+the bulldog (whose meshes/shaders stay unchanged in `buildRoboto` / `ROBOTO_VS/FS` and
+`buildCharlie` / `CHARLIE_VS/FS`). The companion goose and cat, the giant Kaiju, the armoured
+Samurai, Slippery Eel, Lucky Cat Shower figurines, Frog Rain frogs and Coral Reef's tiny fish are
+built in `src/ext_animals.js` and drawn by the `EXTANIMAL` program (`EXTANIMAL_VS/FS`, `uKind` 0-7):
 
 | Kind | Animal (weapon / source) | 3D mesh | Vertex animation + procedural material |
 |---:|---|---|---|
@@ -4203,21 +4204,27 @@ Slippery Eel, Lucky Cat Shower figurines, Frog Rain frogs and Coral Reef's tiny 
 | 4 | Lucky Cat Shower (`luckycatshower`) | Seated golden maneki-neko: body, chest, head, ears with pink inner, muzzle, pink nose, dark eyes, red collar ring, embossed koban coin + bell, resting paw, feet, raised waving paw part, curled tail | Raised paw waves around its shoulder (`uMouth` from `sin(time*7 + wave)`); golden ceramic mottling + gloss, cream accents, glossy red collar, embossed coin |
 | 5 | Frog Rain (`frograin`) | Squat frog body, back hump, head, bulging eye bumps + glossy eyes, cream throat/belly, front legs/feet, folded back legs + webbed feet | Airborne stretch during hops; wet green mottled skin with dark spots, glossy eyes |
 | 6 | Coral Reef fish (`coralreef`) | Streamlined body, tail fin, dorsal fin, pectoral fins, glossy eyes | Tail-swish swim wave; striped body + fins tinted by `uColor` (alternating gold/cyan fish circling each 3D reef) |
+| 7 | Samurai (`samurai`) | Roboto-style flat-shaded humanoid ~1.75 m tall: steel-blue lacquered cuirass (`do`) with layered plates + gold `mon`, crimson `obi` sash and lacing, a three-tiered `sode` shoulder guard on each side, `kusazuri` skirt plates, hakama-clad legs with lacquered shin guards + sandals, bent left arm, raised right sword-arm holding a curved three-segment katana (hilt, gold `tsuba` + `fuchi`, blade), dark `menpo` face mask with glowing eye slits, rounded `kabuto` helmet bowl with flared three-tier `shikoro` neck guard and a golden crescent `kuwagata` crest | Marching legs + counter-swinging left arm (`uWalk` from `walkPhase`), sword arm + hilt + blade rotate around the shoulder pivot from raised overhead to a forward-down chop on `uMouth` (`armSwing` 0 -> 1 over 0.16 s at `strikeTime`), upper body bows forward around the waist on `uWag` (`bow` after `strikeTime + 0.3 s`), then `turn` (0 -> 1) spins it around with reversed-then-forward stride to march away; glossy urushi lacquer + noise grain, woven crimson silk, polished gold, indigo cloth weave, folded-steel blade with `hamon` wave + mirror sheen, pulsing eye slits |
 
 - **Renderer** (`src/ext_render.js`): `initExtRenderer` compiles the `ext-animal` program and uploads
-  the seven meshes; `drawExtRenderer` draws companions, the Kaiju actor, eel projectiles, Lucky Cat
-  Shower pieces, Frog Rain frogs and Coral Reef fish with depth write/test before the transparent
-  billboard sprites. The old sprite stacks for the goose, cat, Kaiju, eel, lucky cats, frogs and coral
-  fish were removed from `src/extended_world.js` / `src/extended_update.js`; only their sound-effect
-  ripples/notes, stomp rings and smoke puffs remain as sprites. Animation state (`walkStep`,
-  `chompPulse`, `barkPulse`/`batPulse`, eel velocity) lives on the existing gameplay objects, so
-  physics, AI and all weapon behaviour are unchanged. Other animals were already 3D: Charlie the dog,
-  Buzz Swarm bees (`buildBee`), Flood fish/dolphins (`buildFish`/`buildDolphin`) and the Kitty / Puppy /
-  Dino World planet makeovers (3D planet spheres with procedural shaders).
-- **Tests**: `tests/extended-visuals.test.mjs` validates all seven animal meshes (finite attributes,
-  unit normals, vertex colours, material parts, heights / lengths / spans), the animal/eel matrix
-  helpers and the `EXTANIMAL` shader tokens, and checks the sprite stacks are gone from the update
-  code; `tests/shader-check.html` compiles `ext-animals`.
+  the eight meshes; `drawExtRenderer` draws companions, the Kaiju and Samurai actors, eel projectiles,
+  Lucky Cat Shower pieces, Frog Rain frogs and Coral Reef fish with depth write/test before the
+  transparent billboard sprites. The old sprite stacks for the goose, cat, Kaiju, Samurai, eel, lucky
+  cats, frogs and coral fish were removed from `src/extended_world.js` / `src/extended_update.js`; only
+  their sound-effect ripples/notes, stomp rings, the Samurai's white slash ring / bow glint and smoke
+  puffs (plus the flying planet halves) remain as sprites. Animation state (`walkStep`, `chompPulse`,
+  `walkPhase`, `armSwing`, `bow`, `turn`, `barkPulse`/`batPulse`, eel velocity) lives on the existing gameplay
+  objects, so physics, AI and all weapon behaviour are unchanged. Other characters were already 3D:
+  Roboto (`buildRoboto` / `ROBOTO_VS/FS`), Charlie the dog, Buzz Swarm bees (`buildBee`), Flood
+  fish/dolphins (`buildFish`/`buildDolphin`) and the Kitty / Puppy / Dino World planet makeovers (3D
+  planet spheres with procedural shaders).
+- **Tests**: `tests/extended-visuals.test.mjs` validates all eight meshes (finite attributes, unit
+  normals, vertex colours, material parts, heights / lengths / spans, the Samurai's height, shoulder
+  span, katana height, shoulder-pivot arm, grounded legs and raised left arm), the animal/eel matrix
+  helpers and the `EXTANIMAL` shader tokens (including the Samurai vertex-animation and material
+  branches), and checks the sprite stacks are gone from the update code; `tests/shader-check.html`
+  compiles `ext-animals`; `tests/extended.test.mjs` checks the Samurai's `walkPhase` / `armSwing` /
+  `bow` / `turn` animation state through approach, slice, bow, turn and exit.
 
 ### Blue butterfly texture research (Butterfly Swarm)
 

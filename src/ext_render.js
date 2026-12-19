@@ -17,7 +17,8 @@ import {
 } from './ext_objects.js';
 import {
   buildGooseMesh, buildCatMesh, buildKaijuMesh, buildEelMesh, buildLuckyCatMesh,
-  buildFrogMesh, buildCoralFishMesh, EXT_ANIMAL, writeExtAnimalMatrix, writeExtEelMatrix,
+  buildFrogMesh, buildCoralFishMesh, buildSamuraiMesh,
+  EXT_ANIMAL, writeExtAnimalMatrix, writeExtEelMatrix,
 } from './ext_animals.js';
 
 const MAX_SPRITES = 3200;
@@ -210,9 +211,9 @@ export function initExtRenderer(gl, sphereMesh) {
     pumpkin: uploadObjectMesh(gl, buildPumpkinMesh()),
     asteroid: uploadObjectMesh(gl, buildAsteroidMesh()),
   };
-  // Procedural 3D animals (EXTANIMAL program, same vertex layout as plants):
-  // Noodles the Goose, Purrcy the Cat, Kaiju, Slippery Eel, Lucky Cat, frogs
-  // and Coral Reef's tiny fish.
+  // Procedural 3D animals + humanoid actors (EXTANIMAL program, same vertex
+  // layout as plants): Noodles the Goose, Purrcy the Cat, Kaiju, Slippery Eel,
+  // Lucky Cat, frogs, Coral Reef's tiny fish and the armoured Samurai.
   R.animalMeshes = {
     goose: uploadPlantMesh(gl, buildGooseMesh()),
     cat: uploadPlantMesh(gl, buildCatMesh()),
@@ -221,6 +222,7 @@ export function initExtRenderer(gl, sphereMesh) {
     luckycat: uploadPlantMesh(gl, buildLuckyCatMesh()),
     frog: uploadPlantMesh(gl, buildFrogMesh()),
     fish: uploadPlantMesh(gl, buildCoralFishMesh()),
+    samurai: uploadPlantMesh(gl, buildSamuraiMesh()),
   };
   // Real UV sphere (radius 1) used by the sphere-based makeover looks (puppy,
   // dino, sushi, pizza, karaoke, frost, soap); callers may pass their own.
@@ -479,11 +481,11 @@ export function drawExtRenderer(R, params) {
     }
   }
 
-  // ---- 1d) 3D animals (EXTANIMAL) -------------------------------------------
-  // Every animal character/prop is a real animated 3D mesh like Charlie the
-  // dog: Noodles the Goose & Purrcy the Cat companions, Kaiju, the Slippery Eel
-  // projectile, Lucky Cat Shower figurines, Frog Rain frogs and the tiny fish
-  // circling Coral Reefs.
+  // ---- 1d) 3D animals + Samurai (EXTANIMAL) ---------------------------------
+  // Every animal character/prop and the Samurai actor are real animated 3D
+  // meshes like Roboto / Charlie the dog: Noodles the Goose & Purrcy the Cat
+  // companions, Kaiju, the Samurai, the Slippery Eel projectile, Lucky Cat
+  // Shower figurines, Frog Rain frogs and the tiny fish circling Coral Reefs.
   const aa = R.animalProg;
   if (aa && R.animalMeshes) {
     const comps = ext.companions;
@@ -494,11 +496,12 @@ export function drawExtRenderer(R, params) {
     const gardensA = ext.gardens;
     const hasComp = comps && comps.length > 0;
     const hasKaiju = actors && actors.some((a) => a.kind === 'kaiju');
+    const hasSamurai = actors && actors.some((a) => a.kind === 'samurai');
     const hasEel = projs && projs.some((p) => p.mode === 'ball' && !p.stuck && p.behavior === 'eel');
     const hasLucky = showerA && showerA.kind === 'luckycat' && showerA.items && showerA.items.length > 0;
     const hasFrogs = weatherA && weatherA.kind === 'frograin' && weatherA.items && weatherA.items.length > 0;
     const hasFish = gardensA && gardensA.some((gd) => gd.kind === 'coral');
-    if (hasComp || hasKaiju || hasEel || hasLucky || hasFrogs || hasFish) {
+    if (hasComp || hasKaiju || hasSamurai || hasEel || hasLucky || hasFrogs || hasFish) {
       aa.use();
       gl.uniformMatrix4fv(aa.u('uViewProj'), false, viewProj);
       gl.uniform3fv(aa.u('uCamPos'), camPos);
@@ -544,6 +547,20 @@ export function drawExtRenderer(R, params) {
           const alpha = clamp01((a.duration - a.age) / 0.5);
           const step = a.walkStep != null ? a.walkStep : (a.lastStep || 0);
           drawAnimal('kaiju', EXT_ANIMAL.KAIJU, a.x, a.y || 0, a.z, a.yaw || 0, 1.0, alpha, a.seed, Math.min(1, a.chompPulse || 0), 0, step * Math.PI * 0.5, 1, 1, 1);
+        }
+      }
+      if (hasSamurai) {
+        for (const a of actors) {
+          if (a.kind !== 'samurai') continue;
+          const alpha = clamp01((a.duration - a.age) / 0.5);
+          // armSwing (0 raised katana -> 1 chopped down) drives uMouth, bow
+          // drives uWag and the marching walk cycle drives the legs (uWalk).
+          // After the bow, turn (0 -> 1) spins the samurai around to its
+          // walking direction for the retreat.
+          const swing = clamp01(a.armSwing != null ? a.armSwing : (a.age >= a.strikeTime ? 1 : 0));
+          const bow = clamp01(a.bow || 0);
+          const yaw = (a.yaw || 0) + clamp01(a.turn || 0) * Math.PI;
+          drawAnimal('samurai', EXT_ANIMAL.SAMURAI, a.x, a.y || 0, a.z, yaw, 1.0, alpha, a.seed, swing, bow, a.walkPhase || 0, 1, 1, 1);
         }
       }
       if (hasEel) {

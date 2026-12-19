@@ -90,6 +90,21 @@ function makeBuilder(seed0 = 1) {
     }
   };
 
+  // Flat-shaded box rotated around the Z axis (armour plates, katana blade...).
+  const addRotBox = (cx, cy, cz, w, h, d, angle, col, part) => {
+    const c = Math.cos(angle), s = Math.sin(angle);
+    const hw = w / 2, hh = h / 2, hd = d / 2;
+    const v = [[-hw, -hh, -hd], [hw, -hh, -hd], [hw, hh, -hd], [-hw, hh, -hd], [-hw, -hh, hd], [hw, -hh, hd], [hw, hh, hd], [-hw, hh, hd]]
+      .map(([x, y, z]) => [cx + x * c - y * s, cy + x * s + y * c, cz + z]);
+    const q = (a, b, cc, e, n) => {
+      const nn = [n[0] * c - n[1] * s, n[0] * s + n[1] * c, n[2]];
+      push(v[a], nn, col, part); push(v[b], nn, col, part); push(v[cc], nn, col, part);
+      push(v[a], nn, col, part); push(v[cc], nn, col, part); push(v[e], nn, col, part);
+    };
+    q(4, 5, 6, 7, [0, 0, 1]); q(1, 0, 3, 2, [0, 0, -1]); q(5, 1, 2, 6, [1, 0, 0]);
+    q(0, 4, 7, 3, [-1, 0, 0]); q(7, 6, 2, 3, [0, 1, 0]); q(0, 1, 5, 4, [0, -1, 0]);
+  };
+
   const finish = () => ({
     positions: new Float32Array(positions),
     normals: new Float32Array(normals),
@@ -97,7 +112,7 @@ function makeBuilder(seed0 = 1) {
     parts: new Float32Array(parts),
     count: positions.length / 3,
   });
-  const builder = { rand, addTube, addBlob, addBox, addTubePath, finish };
+  const builder = { rand, addTube, addBlob, addBox, addTubePath, addRotBox, finish };
   return builder;
 }
 
@@ -383,6 +398,121 @@ export function buildCoralFishMesh() {
   return b.finish();
 }
 
+// ------------------------------------------------------------- Samurai -------
+// Armoured samurai actor built like Roboto's mecha (flat-shaded lacquered
+// armour boxes + rounded kabuto, animated parts). Local +Z = forward, base y=0.
+// Part ids: 0 pale steel-blue lacquer armour (do, kusazuri, sode, helmet
+// neck-guard), 1 gold crest/emblems, 2 crimson lacing/obi, 3 dark iron joints/
+// cloth/helmet bowl, 4 katana blade, 5 hilt + tsuba guard, 6 glowing eye slit,
+// 7 sword arm (right shoulder -> raised hands, swings with the blade),
+// 8 left leg, 9 right leg, 10 left arm.
+export function buildSamuraiMesh() {
+  const b = makeBuilder(0x5a4d5552);
+  const { addBox, addRotBox, addBlob, addTubePath } = b;
+  const L_LO = [0.58, 0.65, 0.80], L_HI = [0.84, 0.89, 0.97]; // steel-blue lacquer plates
+  const D_LO = [0.055, 0.06, 0.095], D_HI = [0.16, 0.18, 0.25]; // dark iron / indigo cloth
+  const R_LO = [0.55, 0.07, 0.09], R_HI = [0.92, 0.22, 0.2];    // crimson lacing / obi
+  const G_LO = [0.78, 0.5, 0.1], G_HI = [1.0, 0.86, 0.4];       // gold crest / emblems
+  const BL_LO = [0.70, 0.82, 0.96], BL_HI = [1.0, 1.0, 1.0];    // katana steel
+  const H_LO = [0.08, 0.065, 0.10], H_HI = [0.2, 0.17, 0.24];   // hilt wrap
+  const EY = [0.82, 0.95, 1.0];                                  // eye-slit glow
+
+  // ---- legs: sandals, shin guards, knee joints, hakama thighs (parts 8/9) ---
+  for (const [side, legPart] of [[-1, 8], [1, 9]]) {
+    const x = side * 0.13;
+    addBox(x, 0.045, 0.045, 0.15, 0.09, 0.27, D_LO, legPart);
+    addBox(x, 0.098, 0.05, 0.16, 0.04, 0.25, L_LO, legPart);
+    addBox(x, 0.27, 0.03, 0.145, 0.30, 0.16, L_LO, legPart);
+    addBox(x, 0.40, 0.112, 0.10, 0.07, 0.02, G_HI, legPart);
+    addBox(x, 0.41, 0.03, 0.17, 0.08, 0.18, D_LO, legPart);
+    addBox(x, 0.55, 0.0, 0.18, 0.20, 0.21, D_HI, legPart);
+    addBox(x, 0.56, 0.107, 0.145, 0.16, 0.035, L_LO, legPart);
+    addBox(x, 0.50, 0.127, 0.16, 0.025, 0.02, R_HI, legPart);
+  }
+
+  // ---- hips + kusazuri skirt plates + red obi sash ---------------------------
+  addBox(0, 0.68, 0.0, 0.42, 0.12, 0.26, D_LO, 0);
+  for (const side of [-1, 1]) {
+    addRotBox(side * 0.12, 0.60, 0.16, 0.19, 0.20, 0.04, side * -0.06, L_LO, 0);
+    addBox(side * 0.12, 0.51, 0.183, 0.17, 0.025, 0.02, R_HI, 2);
+    addBox(side * 0.12, 0.56, 0.183, 0.17, 0.02, 0.02, R_HI, 2);
+    addRotBox(side * 0.28, 0.60, -0.02, 0.04, 0.22, 0.24, side * -0.05, L_LO, 0);
+    addBox(side * 0.302, 0.56, -0.02, 0.015, 0.025, 0.22, R_HI, 2);
+  }
+  addBox(0, 0.60, -0.155, 0.34, 0.22, 0.05, L_LO, 0);
+  addBox(0, 0.56, -0.185, 0.30, 0.025, 0.02, R_HI, 2);
+  addBox(0, 0.745, 0.0, 0.46, 0.075, 0.30, R_HI, 2);
+  addBox(0, 0.745, 0.16, 0.09, 0.09, 0.05, G_HI, 1);
+
+  // ---- cuirass (do): layered lacquer plates, dark panel + gold mon, lacing --
+  addBox(0, 0.82, 0.01, 0.44, 0.13, 0.29, L_LO, 0);
+  addBox(0, 0.95, 0.015, 0.48, 0.15, 0.31, L_HI, 0);
+  addBox(0, 0.95, 0.175, 0.22, 0.12, 0.025, D_LO, 3);
+  addBox(0, 0.95, 0.19, 0.10, 0.10, 0.02, G_HI, 1);
+  addBox(0, 0.86, 0.163, 0.44, 0.018, 0.02, D_LO, 3);
+  addBox(0, 0.90, 0.163, 0.46, 0.018, 0.02, D_LO, 3);
+  for (const side of [-1, 1]) addBox(side * 0.235, 0.9, 0.02, 0.03, 0.24, 0.28, R_HI, 2);
+  addBox(0, 1.055, 0.0, 0.32, 0.05, 0.24, D_LO, 3);
+
+  // ---- sode: three-tiered shoulder guards with red lacing -------------------
+  for (const side of [-1, 1]) {
+    for (let k = 0; k < 3; k++) {
+      addRotBox(side * (0.34 + k * 0.025), 1.0 - k * 0.095, 0.0, 0.16, 0.10, 0.30 - k * 0.02, side * (-0.18 - k * 0.05), L_LO, 0);
+      addBox(side * (0.34 + k * 0.025), 0.955 - k * 0.095, 0.137, 0.15, 0.022, 0.02, R_HI, 2);
+    }
+  }
+
+  // ---- left arm (part 10): bent forward for balance --------------------------
+  addBox(-0.335, 0.83, 0.02, 0.115, 0.20, 0.13, D_HI, 10);
+  addRotBox(-0.32, 0.72, 0.12, 0.11, 0.17, 0.12, -0.55, L_LO, 10);
+  addBox(-0.27, 0.68, 0.205, 0.085, 0.08, 0.09, D_LO, 10);
+
+  // ---- right arm raised over the head holding the katana (part 7 + 4/5) ------
+  // All of parts 7, 4, 5 rotate together around the shoulder pivot
+  // (0.30, 0.92, 0.02) in EXTANIMAL_VS: the raised blade chops forward and
+  // down when the Samurai strikes (uMouth 0 -> 1).
+  addBox(0.33, 0.99, 0.03, 0.115, 0.17, 0.13, D_HI, 7);
+  addRotBox(0.28, 1.075, 0.075, 0.11, 0.16, 0.115, 0.75, L_LO, 7);
+  addBox(0.225, 1.125, 0.105, 0.09, 0.085, 0.09, D_LO, 7);
+  addBox(0.225, 1.13, 0.155, 0.08, 0.07, 0.025, L_HI, 7);
+  // tsuka (hilt) + kashira pommel + tsuba guard (part 5)
+  addBox(0.22, 1.09, 0.105, 0.042, 0.17, 0.042, H_LO, 5);
+  addBox(0.22, 1.002, 0.105, 0.05, 0.028, 0.05, G_HI, 5);
+  addBox(0.22, 1.185, 0.105, 0.14, 0.03, 0.09, G_HI, 5);
+  // curved katana blade (part 4): two flat segments + angled kissaki tip
+  addRotBox(0.218, 1.36, 0.105, 0.05, 0.33, 0.022, 0.02, BL_LO, 4);
+  addRotBox(0.205, 1.60, 0.105, 0.044, 0.20, 0.02, 0.10, BL_HI, 4);
+  addRotBox(0.185, 1.71, 0.105, 0.03, 0.085, 0.018, 0.28, BL_HI, 4);
+
+  // ---- neck, head, menpo mask, glowing eye slits, kabuto helmet --------------
+  addBox(0, 1.08, 0.0, 0.15, 0.10, 0.15, D_LO, 3);
+  addBox(0, 1.17, 0.045, 0.18, 0.17, 0.17, D_LO, 3);
+  for (const side of [-1, 1]) addBox(side * 0.098, 1.15, 0.06, 0.045, 0.14, 0.14, L_LO, 0);
+  addBox(0, 1.135, 0.16, 0.16, 0.10, 0.05, D_LO, 3);
+  addBox(0, 1.115, 0.19, 0.07, 0.035, 0.02, G_HI, 1);
+  for (const side of [-1, 1]) addBox(side * 0.052, 1.205, 0.166, 0.078, 0.022, 0.02, EY, 6);
+  addBox(0, 1.228, 0.14, 0.30, 0.04, 0.14, D_LO, 3);
+  addBlob(0, 1.30, 0.0, 0.18, 0.125, 0.19, D_LO, D_HI, 3, 16, 10, 0.03);
+  addBox(0, 1.385, 0.0, 0.05, 0.04, 0.26, L_LO, 0);
+  // shikoro: flared lacquered neck-guard tiers around the back and sides
+  for (const side of [-1, 1]) {
+    for (let k = 0; k < 3; k++) {
+      addRotBox(side * (0.19 + k * 0.028), 1.22 - k * 0.075, -0.06, 0.10, 0.065, 0.28, side * (-0.25 - k * 0.08), L_LO, 0);
+      addBox(side * (0.20 + k * 0.028), 1.185 - k * 0.075, 0.075, 0.09, 0.022, 0.02, R_HI, 2);
+    }
+    for (let k = 0; k < 3; k++) {
+      addRotBox(0, 1.22 - k * 0.075, -0.19 - k * 0.02, 0.32 + k * 0.04, 0.065, 0.05, 0, L_LO, 0);
+    }
+  }
+  // kuwagata: golden crescent helmet crest + centre medallion (part 1)
+  addBox(0, 1.36, 0.16, 0.075, 0.075, 0.035, G_HI, 1);
+  for (const side of [-1, 1]) {
+    addTubePath([[side * 0.025, 1.34, 0.155, 0.022], [side * 0.10, 1.42, 0.15, 0.03], [side * 0.20, 1.50, 0.13, 0.022], [side * 0.31, 1.62, 0.10, 0.006]], G_LO, G_HI, 1, 7);
+  }
+
+  return b.finish();
+}
+
 // --------------------------------------------------------------- matrices ----
 // M = T(x,y,z) * Ry(yaw) * S(scale): local +Z forward maps to (sin yaw, 0, cos yaw).
 export function writeExtAnimalMatrix(out, x, y, z, yaw, scale) {
@@ -419,4 +549,5 @@ export const EXT_ANIMAL = {
   LUCKYCAT: 4,
   FROG: 5,
   FISH: 6,
+  SAMURAI: 7,
 };
