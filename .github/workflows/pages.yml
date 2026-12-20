@@ -1,0 +1,50 @@
+# Deploys ONLY the static SpaceBalls game to GitHub Pages (no tests, dev
+# server, certificates, scripts or docs). Enable it in the repository:
+# Settings -> Pages -> Build and deployment -> Source: GitHub Actions.
+#
+# Note on Meta Horizon Store PWA packaging: Bubblewrap needs
+# https://<host>/.well-known/assetlinks.json at the ORIGIN ROOT. On a project
+# page (https://<user>.github.io/SpaceBalls/) the .well-known folder lands
+# under /SpaceBalls/, so use a custom domain (add a CNAME file) or a
+# <user>.github.io user site for the store packaging.
+name: Deploy SpaceBalls site to GitHub Pages
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Stage static game files
+        run: |
+          mkdir -p _site
+          cp index.html style.css privacy.html manifest.webmanifest sw.js _site/
+          cp -r src audio icons _site/
+          if [ -d .well-known ]; then cp -r .well-known _site/; fi
+          if [ -f CNAME ]; then cp CNAME _site/; fi
+      - name: Configure Pages
+        uses: actions/configure-pages@v5
+      - name: Upload Pages artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4

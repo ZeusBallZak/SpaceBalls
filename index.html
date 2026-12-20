@@ -4,7 +4,13 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <meta name="theme-color" content="#05030f" />
+  <meta name="description" content="SpaceBalls is a WebXR mixed-reality planet shooter: 156 weapons, 32 living worlds, physics-driven destruction and real-room occlusion on Meta Quest." />
   <title>SpaceBalls — Mixed Reality Planet Shooter</title>
+  <!-- PWA: installable WebXR app manifest + procedural icons (scripts/generate-icons.mjs) -->
+  <link rel="manifest" href="manifest.webmanifest" />
+  <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png" />
+  <link rel="icon" type="image/png" sizes="512x512" href="icons/icon-512.png" />
+  <link rel="apple-touch-icon" href="icons/icon-192.png" />
   <link rel="stylesheet" href="style.css" />
 </head>
 <body>
@@ -241,7 +247,7 @@
       <span><b>Fire</b> trigger · tap · pinch</span>
       <span><b>Cycle weapon</b> gamepad A · touchpad</span>
       <span><b>Exit</b> headset menu or Exit button</span>
-      <span class="footer-note">Best on Meta Quest 3 / 3S or other depth-sensing immersive-ar devices</span>
+      <span class="footer-note">Best on Meta Quest 3 / 3S · <a class="footer-link" href="privacy.html">Privacy policy</a></span>
     </footer>
   </section>
 

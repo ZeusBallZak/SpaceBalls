@@ -70,6 +70,13 @@ function hideError() {
   ui.errorMsg.textContent = '';
 }
 
+// Developer hints are only appended to error messages on local dev hosts;
+// hosted store builds show plain user-facing copy.
+function isLocalDevHost() {
+  const h = location.hostname;
+  return h === 'localhost' || h === '127.0.0.1' || h === '::1' || h === '[::1]';
+}
+
 function showFatal(message) {
   ui.supportMsg.textContent = '';
   showError(message);
@@ -182,6 +189,22 @@ function initApp(gl) {
     if (audio.ctx && audio.master) music.start(audio.ctx, audio.master);
   }
 
+  // Stop the music and suspend the AudioContext while the game is paused by
+  // the system (Meta button / hidden XR session / background tab). The next
+  // startAmbientMusic() (or audio.unlock()) resumes the context.
+  function suspendAmbientAudio() {
+    music.stop();
+    const ctx = audio.ctx;
+    if (ctx && ctx.state === 'running' && typeof ctx.suspend === 'function') {
+      try {
+        const p = ctx.suspend();
+        if (p && typeof p.catch === 'function') p.catch(() => {});
+      } catch (_) {
+        /* ignore */
+      }
+    }
+  }
+
   const game = new Game({ rng, effects, audio, debris, explosions, smoke });
 
   function handleDebrisImpact(x, y, z, palette, strength) {
@@ -249,6 +272,7 @@ function initApp(gl) {
 
   const app = {
     mode: 'landing', // 'landing' | 'xr' | 'desktop'
+    pwaLaunch: false, // launched from the store-installed WebXR PWA / ?pwa=1
     session: null,
     layer: null,
     xrCtrl: null,
@@ -604,7 +628,7 @@ function initApp(gl) {
   }
 
   function handleXRSelect(ray, source) {
-    if (app.mode !== 'xr' || app.loading) return;
+    if (app.mode !== 'xr' || app.loading || xrPaused) return;
     const key = source || 'gaze';
     const last = app.lastFire.get(key);
     const iv = Math.max(0.05, game.getFireInterval());
@@ -619,6 +643,13 @@ function initApp(gl) {
     const ctrl = app.xrCtrl;
     if (!ctrl || app.mode !== 'xr' || !app.session) return;
     app.session.requestAnimationFrame(onXRFrame);
+    if (xrPaused) {
+      // Session hidden by the system (Meta button / system menu): skip the
+      // simulation and input; music/audio are already stopped. The first frame
+      // after resume starts with a fresh dt.
+      app.xrLastTime = 0;
+      return;
+    }
 
     let pose = null;
     try {
@@ -860,6 +891,7 @@ function initApp(gl) {
         overlayEl: ui.xrOverlay,
         onSelect: handleXRSelect,
         onEnd: handleXREnd,
+        onVisibility: handleXRVisibility,
       });
       const session = await ctrl.start();
 
@@ -867,6 +899,8 @@ function initApp(gl) {
       app.session = session;
       app.layer = ctrl.layer;
       app.mode = 'xr';
+      xrPaused = false;
+      xrWasRunningMusic = false;
       app.depth = new DepthSystem(gl);
       if (!app.depth.attachSession(session)) app.depth.enabled = false;
 
@@ -925,15 +959,57 @@ function initApp(gl) {
       ui.xrOverlay.classList.add('hidden');
       ui.desktopHud.classList.add('hidden');
       ui.landing.classList.remove('hidden');
-      showError(
-        'Could not start the mixed-reality session.\n' +
-          (err && err.message ? err.message : String(err)) +
-          '\n\nCheck that you are in a WebXR-capable headset browser over HTTPS (on Quest you can use `adb reverse tcp:8080 tcp:8080` and open http://localhost:8080), and that camera / spatial permissions are allowed.'
-      );
+      if (app.pwaLaunch) {
+        // Store-installed PWA: plain user-facing copy, no developer hints.
+        showError(
+          'SpaceBalls could not start the mixed-reality session.\n' +
+            'Make sure mixed reality is available on your headset, then try again.'
+        );
+      } else {
+        const detail = err && err.message ? String(err.message) : String(err);
+        const devTip = isLocalDevHost()
+          ? ' On Quest you can also use `adb reverse tcp:8080 tcp:8080` and open http://localhost:8080.'
+          : '';
+        showError(
+          'Could not start the mixed-reality session.\n' +
+            detail +
+            '\n\nMake sure you are on Meta Quest 3 / 3S in Meta Quest Browser over HTTPS, that camera and spatial permissions are allowed, and try again.' +
+            devTip
+        );
+      }
+    }
+  }
+
+  let xrPaused = false;
+  let xrWasRunningMusic = false;
+
+  // Horizon OS pauses the app by hiding the XR session (Meta button / system
+  // menu). Stop the music, suspend audio and ignore input while hidden; resume
+  // the music when the session becomes visible again (VRC.Functional.2).
+  function handleXRVisibility(state) {
+    const hidden = state !== 'visible';
+    if (hidden) {
+      if (xrPaused) return;
+      xrPaused = true;
+      xrWasRunningMusic = app.mode === 'xr' && !app.loading;
+      suspendAmbientAudio();
+      if (app.xrCtrl) {
+        app.xrCtrl.rays.clear();
+        app.xrCtrl.pointerRays.length = 0;
+        app.xrCtrl.aimRays = [];
+      }
+    } else if (xrPaused) {
+      xrPaused = false;
+      app.xrLastTime = 0; // fresh dt on the first frame after resume
+      audio.unlock(); // resumes the suspended AudioContext
+      if (xrWasRunningMusic && app.mode === 'xr' && !app.loading) startAmbientMusic();
+      xrWasRunningMusic = false;
     }
   }
 
   function handleXREnd() {
+    xrPaused = false;
+    xrWasRunningMusic = false;
     cleanupXR();
     ui.landing.classList.remove('hidden');
     ui.supportMsg.textContent = 'Mixed-reality session ended. Ready to launch again.';
@@ -942,6 +1018,8 @@ function initApp(gl) {
   function cleanupXR() {
     app.mode = 'landing';
     app.xrStarting = false;
+    xrPaused = false;
+    xrWasRunningMusic = false;
     endLoading('xr');
     music.stop();
     app.xrCtrl = null;
@@ -997,6 +1075,7 @@ function initApp(gl) {
   function startDesktop() {
     audio.unlock();
     hideError();
+    desktopMusicPaused = false;
     app.mode = 'desktop';
     ui.landing.classList.add('hidden');
     ui.xrOverlay.classList.add('hidden');
@@ -1047,6 +1126,7 @@ function initApp(gl) {
 
   function exitDesktop() {
     if (app.mode !== 'desktop') return;
+    desktopMusicPaused = false;
     app.mode = 'landing';
     endLoading('desktop');
     music.stop();
@@ -1331,10 +1411,18 @@ function initApp(gl) {
     desktop.firing = false;
   });
 
+  let desktopMusicPaused = false;
   document.addEventListener('visibilitychange', () => {
     if (document.hidden) {
       desktop.keys.clear();
       desktop.firing = false;
+      if (app.mode === 'desktop' && !app.loading) {
+        desktopMusicPaused = true;
+        suspendAmbientAudio();
+      }
+    } else if (desktopMusicPaused) {
+      desktopMusicPaused = false;
+      if (app.mode === 'desktop') startAmbientMusic();
     }
   });
 
@@ -1374,13 +1462,54 @@ function initApp(gl) {
       'Serve this folder over HTTPS (npm start also serves https://<your-ip>:8443), or on Quest run `adb reverse tcp:8080 tcp:8080` and open http://localhost:8080. Desktop Preview works either way.';
   }
 
+  // ------------------------------------------------ PWA launch & offline ---
+  // True inside a store-installed WebXR PWA (Meta Horizon Store TWA): the
+  // Digital Goods service is only exposed to PWAs installed from the store.
+  function isStoreInstalledPwa() {
+    return typeof window.getDigitalGoodsService === 'function';
+  }
+
+  // Offline notice (VRC.Functional.7): the shell, audio and textures are
+  // served from the web, so tell the user when a connection is required.
+  function showOfflineNotice() {
+    showError(
+      'SpaceBalls needs an internet connection to load. Reconnect to the internet and it will start automatically.'
+    );
+  }
+
+  let pwaLaunchPending = false;
+
+  // Store-installed PWA launch: Meta's WebXR PWA guide requires an immersive
+  // PWA to request its XR session right after page load with no 2D landing
+  // page — tapping the app icon counts as the user gesture. The manifest
+  // start_url (./?pwa=1) forces the same launch path for testing in a browser.
+  function launchFromPwa() {
+    app.pwaLaunch = true;
+    pwaLaunchPending = false;
+    if (!navigator.onLine) {
+      pwaLaunchPending = true;
+      showOfflineNotice();
+      return;
+    }
+    hideError();
+    enterXR();
+  }
+
+  window.addEventListener('online', () => {
+    if (pwaLaunchPending) {
+      launchFromPwa();
+    } else if (app.mode === 'landing') {
+      hideError();
+    }
+  });
+
   (async () => {
     let arOk = false;
     if (!window.isSecureContext) {
       await showHttpsHint();
     } else if (!navigator.xr) {
       ui.supportMsg.textContent =
-        'WebXR is not available in this browser. Open this page in a WebXR-capable headset browser (e.g. Meta Quest Browser) for mixed reality, or use Desktop Preview.';
+        'Mixed reality needs a WebXR headset browser. Open this page in Meta Quest Browser on Meta Quest 3 / 3S — or use Desktop Preview below.';
     } else {
       arOk = await isImmersiveARSupported();
       if (arOk) {
@@ -1389,13 +1518,39 @@ function initApp(gl) {
         ui.btnXr.disabled = false;
       } else {
         ui.supportMsg.textContent =
-          'No immersive-ar device detected in this browser. Open on a headset such as Meta Quest 3 / 3S or Pico 4 Ultra for mixed reality — or try Desktop Preview below.';
+          'No mixed-reality headset detected in this browser. Open this page in Meta Quest Browser on Meta Quest 3 / 3S — or use Desktop Preview below.';
       }
     }
 
     const params = new URLSearchParams(location.search);
+    // Store-installed PWA: the Digital Goods service exists AND immersive-ar
+    // is supported (desktop Chromium can expose getDigitalGoodsService too, so
+    // never auto-launch without XR support). ?pwa=1 forces the path for tests.
+    const pwaLaunch = (isStoreInstalledPwa() && arOk) || params.get('pwa') === '1';
+    if (pwaLaunch) {
+      // Store-installed PWA / test launch: straight into immersive-ar, no
+      // landing page. Offline -> notice, then launch automatically when online.
+      launchFromPwa();
+      return;
+    }
+    if (!navigator.onLine) showOfflineNotice();
     if (params.get('preview') === '1' || params.get('autostart') === 'preview') {
       startDesktop();
     }
   })();
+
+  // ------------------------------------------------------- service worker ---
+  // Caches the app shell + audio (sw.js) for the installed PWA and repeat
+  // browser visits. Best-effort and only possible on HTTPS / localhost.
+  if ('serviceWorker' in navigator) {
+    const registerServiceWorker = () => {
+      try {
+        navigator.serviceWorker.register('./sw.js').catch(() => {});
+      } catch (_) {
+        /* ignore */
+      }
+    };
+    if (document.readyState === 'complete') registerServiceWorker();
+    else window.addEventListener('load', registerServiceWorker, { once: true });
+  }
 }

@@ -1,3 +1,8 @@
 node_modules/
 certs/
 *.log
+# build / deploy / signing artifacts
+.vercel/
+_site/
+*.keystore
+*.jks

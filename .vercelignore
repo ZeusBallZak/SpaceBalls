@@ -1,0 +1,17 @@
+# SpaceBalls deploy ignore list (Vercel): serve the static game only.
+# Dev server, tests, certificates, tooling, docs and git metadata stay local.
+.git
+.github
+node_modules
+tests
+certs
+scripts
+server.js
+package.json
+package-lock.json
+README.md
+*.md
+*.log
+_site
+*.keystore
+*.jks

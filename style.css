@@ -771,6 +771,15 @@ button {
   font-size: 11.5px;
   margin-top: 1px;
 }
+.landing-footer .footer-link {
+  color: #9df4ff;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+.landing-footer .footer-link:hover,
+.landing-footer .footer-link:focus-visible {
+  color: #ffffff;
+}
 
 @media (prefers-reduced-motion: reduce) {
   .space-nebula,

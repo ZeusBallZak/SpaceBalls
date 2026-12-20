@@ -14,11 +14,12 @@ export async function isImmersiveARSupported() {
 }
 
 export class XRSessionController {
-  constructor({ gl, overlayEl, onSelect, onEnd }) {
+  constructor({ gl, overlayEl, onSelect, onEnd, onVisibility }) {
     this.gl = gl;
     this.overlayEl = overlayEl;
     this.onSelect = onSelect;
     this.onEnd = onEnd;
+    this.onVisibility = onVisibility || null;
 
     this.session = null;
     this.layer = null;
@@ -40,7 +41,21 @@ export class XRSessionController {
 
     this._onSelectStart = (ev) => this.handleSelectStart(ev);
     this._onInputSourcesChange = () => this.refreshControllerSources();
+    // Horizon OS hides the session when the user opens the system menu / Meta
+    // button: report 'hidden' vs 'visible' so the game can pause cleanly.
+    this._onVisibility = () => {
+      const cb = this.onVisibility;
+      if (cb) cb(this.session ? this.session.visibilityState : 'hidden');
+    };
     this._onEnd = () => {
+      const session = this.session;
+      if (session) {
+        try {
+          session.removeEventListener('visibilitychange', this._onVisibility);
+        } catch (_) {
+          /* session already gone */
+        }
+      }
       const cb = this.onEnd;
       this.session = null;
       if (cb) cb();
@@ -85,6 +100,7 @@ export class XRSessionController {
     this.session = session;
     session.addEventListener('selectstart', this._onSelectStart);
     session.addEventListener('inputsourceschange', this._onInputSourcesChange);
+    session.addEventListener('visibilitychange', this._onVisibility);
     session.addEventListener('end', this._onEnd);
 
     try {

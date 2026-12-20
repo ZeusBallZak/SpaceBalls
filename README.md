@@ -1118,7 +1118,8 @@ OpenSSL, mkcert or npm package required (Node 18+ built-in crypto). See
 | `npm run start:http` | HTTP only (same as `node server.js --no-https`) |
 | `npm run start:https` | HTTPS only (`node server.js --https-only`) |
 | `npm run certs` | (Re)generate `./certs` now (`node src/cert-gen.js --force` to force) |
-| `npm test` | Logic, certificate and server integration tests |
+| `npm run icons` | (Re)generate the procedural PWA/store icons in `./icons` (`scripts/generate-icons.mjs`) |
+| `npm test` | Logic, certificate and server integration tests (includes `tests/pwa.test.mjs`) |
 
 Environment variables: `PORT` (HTTP, default `8080`), `HTTPS_PORT` (default `8443`),
 `HOST`, `HTTP=0`, `HTTPS=0`, `CERT_DIR`.
@@ -1173,6 +1174,8 @@ Then open `http://localhost:8080` in the headset browser. Run the command again 
 ### 3. Host it on a static HTTPS host
 
 Drag the folder onto GitHub Pages, Netlify, Cloudflare Pages, Vercel, etc. — every file is static.
+See [Meta Horizon Store PWA preparation](#meta-horizon-store-pwa-preparation) for the deploy ignore
+files, the PWA manifest/icons/service worker and the Bubblewrap packaging steps.
 
 ### Controls
 
@@ -1250,6 +1253,62 @@ Other useful pieces:
 - The server listens dual-stack (`::`) by default so `localhost` works over both IPv6 and IPv4;
   set `HOST=0.0.0.0` to restrict to IPv4.
 - `node server.js --no-https` / `--https-only` control which listeners start.
+
+## Meta Horizon Store PWA preparation
+
+SpaceBalls is a WebXR `immersive-ar` site, so the Meta Horizon Store route is a **hosted WebXR PWA**
+packaged as a Trusted Web Activity APK with Meta's Bubblewrap and submitted through the Meta Horizon
+Developer Dashboard. The repository-side pieces are already in place:
+
+| File | Purpose |
+| --- | --- |
+| `manifest.webmanifest` | Installable PWA manifest: `name`/`short_name` SpaceBalls, relative `id`/`scope` (`./`) so it works at a domain root and on project subpaths, `start_url: "./?pwa=1"` (launches the store path), `display: standalone`, deep-space `#05030f` theme/background, and `icons`: `icons/icon-192.png`, `icons/icon-512.png` (`any`) and `icons/icon-512-maskable.png` (`maskable`). |
+| `icons/*.png` | Procedural 24-bit RGB PNGs drawn by `scripts/generate-icons.mjs` (`npm run icons`): a banded cyan/teal/violet gas giant with a cyan→violet→gold ring, a small magenta moon, a hash-based star field + nebula and a white aiming reticle (ring + four tick bars + glow) on deep-space indigo. 3–4× supersampled; the maskable variant zooms the foreground to 0.78× so all art sits inside the 80 % safe circle while the background bleeds to the edges. The 512 px icon also serves as the 512×512 store listing icon. |
+| `sw.js` | Service worker: precaches the app shell (HTML/CSS/manifest/privacy/icons + every `src/*.js`, 85 entries) in `spaceballs-v2.1.0-1`, purges older `spaceballs-*` caches on activate, `skipWaiting()` + `clients.claim()`. Navigations and shell files are **network-first** (so a deploy is picked up immediately) with a cached index.html fallback offline; `audio/**` is **stale-while-revalidate** (instant from cache once heard, refreshed in the background). `/api/`, `/tests/`, `/.well-known/` and `sw.js` itself are never intercepted. **Bump `CACHE_VERSION` on every deploy.** Registered best-effort on load from `src/main.js`. |
+| `privacy.html` | Store-ready privacy policy page linked from the landing footer: no accounts/ads/analytics, no personal data collected, passthrough camera/depth data processed on-device and never recorded or transmitted, on-device cache explanation, hosting logs, data deletion requests (public GitHub issue tracker), children, changes and contact sections. |
+| `src/main.js` | **Store PWA auto-launch**: when the page is opened inside a store-installed WebXR PWA (`window.getDigitalGoodsService` is present **and** `immersive-ar` is supported — desktop Chromium can expose `getDigitalGoodsService` too, so the XR support check is required) or with `?pwa=1` (the manifest `start_url`, also handy for testing), it calls `enterXR()` right after page load with no landing-page tap; the app-icon tap counts as the user activation. Normal browser visitors keep the landing page. **Offline notice** ("SpaceBalls needs an internet connection to load…") when `navigator.onLine` is false; a pending PWA launch starts automatically on the `online` event. **Friendly PWA error copy** when the session cannot start; developer hints (`adb reverse`) only on `localhost`/`127.0.0.1`. **Hidden-session pause**: `XRSessionController` forwards `visibilitychange`; while Horizon OS hides the session (Meta button / system menu) the frame loop skips the simulation, input is ignored, music stops and the AudioContext is suspended; on visible again the audio context and ambient music resume with a fresh dt. Desktop preview pauses/resumes the same way when the tab is hidden. |
+| `src/xr.js` | `XRSessionController` takes an `onVisibility` callback, registers `visibilitychange` on the session (removed on `end`) and reports `session.visibilityState`. |
+| `.vercelignore`, `vercel.json` | Vercel serves only the static game (dev server, tests, certs, scripts, docs, git metadata ignored); headers mark `sw.js` as `no-cache` (`Service-Worker-Allowed: /`), `manifest.webmanifest` as `application/manifest+json`, and pre-configure `/.well-known/assetlinks.json`. |
+| `.github/workflows/pages.yml` | Optional GitHub Pages workflow that stages only the static game (`index.html`, `style.css`, `privacy.html`, `manifest.webmanifest`, `sw.js`, `src/`, `audio/`, `icons/`, plus `.well-known/` and `CNAME` when present) and deploys it. Enable under **Settings → Pages → Source: GitHub Actions**. |
+| `tests/pwa.test.mjs` | 10 tests: manifest + PNG icon validation, `sw.js` static checks and a VM run against mock Cache Storage (precache, old-cache purge, bypass list, network-first shell, offline navigation fallback, SWR audio, offline error), PWA launch/offline/pause/resume wiring, Meta-only copy, privacy page and deployment files. |
+
+**User-facing copy cleanup**: the landing footer now says "Best on Meta Quest 3 / 3S · Privacy policy";
+the "Pico 4 Ultra" and "other depth-sensing immersive-ar devices" references were removed so the
+in-app experience and store assets mention Meta Quest hardware only.
+
+### Packaging & publishing checklist (outside the repo)
+
+1. **Deploy** the static files to a public HTTPS host (Vercel: `npx vercel@latest deploy --prod --yes`;
+   or enable the GitHub Pages workflow). Exclude `tests/`, `certs/`, `server.js`, `scripts/` — the
+   ignore files above already do this. Verify `https://<domain>/manifest.webmanifest` returns valid JSON.
+   - GitHub Pages note: a project site serves from `https://<user>.github.io/SpaceBalls/`, while
+     Digital Asset Links must live at the **origin root** (`https://<host>/.well-known/assetlinks.json`),
+     so use a custom domain (`CNAME`), a `<user>.github.io` user site, or Vercel/Cloudflare Pages for
+     the store package.
+2. **Developer Dashboard** (<https://developers.meta.com/horizon/manage/>): create/verify the
+   organisation (admin verification is fastest), create the app (Platform: Meta Horizon Store) and
+   note its App ID; upload ALPHA/BETA builds for testing first.
+3. **Package** with Meta Quest Bubblewrap (Node 18+, JDK 17 auto-downloaded):
+   ```powershell
+   npm install --global @meta-quest/bubblewrap-cli
+   mkdir C:\Users\Edward David\source\SpaceBalls-quest-pwa
+   cd C:\Users\Edward David\source\SpaceBalls-quest-pwa
+   bubblewrap init --manifest=https://<domain>/manifest.webmanifest --metaquest
+   #   app mode: immersive | Horizon Billing: No (no IAP) | create a new keystore and back it up
+   bubblewrap build
+   bubblewrap fingerprint generateAssetLinks   # host the output at https://<domain>/.well-known/assetlinks.json
+   adb install app-release-signed.apk          # launch from Unknown Sources: no URL bar, straight into MR
+   ```
+   Review the generated project before building: `twa-manifest.json` → `horizonOSAppMode: "immersive"`;
+   `app/build.gradle` → `targetSdk = 34` (with `//noinspection ExpiredTargetSdkVersion`) and
+   `minSdkVersion` 29–34 (32 recommended); replace any `jcenter()` with `mavenCentral()`.
+4. **Store listing**: metadata (name ≤ 40, short description ≤ 500, long description ≤ 1500,
+   keywords), specs (single user, Touch controllers, roomscale, internet required), privacy policy URL
+   (`https://<domain>/privacy.html`), IARC content rating, assets (Hero 3000×900, Covers 2560×1440 /
+   1440×1440 / 1008×1440, Mini 1080×360, 512×512 icon, **five unique 2560×1440 in-headset
+   screenshots**, optional trailer 30 s–2 min) and submit for review.
+5. **Updating**: deploy the website — the wrapper loads the live URL (bump `CACHE_VERSION` in
+   `sw.js`). Only wrapper changes (name, icon, app mode, billing) need a new APK upload.
 
 ## How the game works
 
