@@ -5,13 +5,13 @@
   "name": "SpaceBalls",
   "launcherName": "SpaceBalls",
   "display": "standalone",
-  "themeColor": "#FFFFFF",
+  "themeColor": "#05030F",
   "themeColorDark": "#000000",
   "navigationColor": "#000000",
   "navigationColorDark": "#000000",
   "navigationDividerColor": "#000000",
   "navigationDividerColorDark": "#000000",
-  "backgroundColor": "#FFFFFF",
+  "backgroundColor": "#05030F",
   "enableNotifications": true,
   "enableMicrophone": false,
   "enableXRScene": true,
@@ -22,7 +22,7 @@
     "path": "C:\\Users\\User\\source\\SpaceBalls-quest-pwa\\android.keystore",
     "alias": "android"
   },
-  "appVersionName": "1",
+  "appVersionName": "2.1.0",
   "appVersionCode": 1,
   "shortcuts": [],
   "generatorApp": "bubblewrap-cli",
@@ -41,8 +41,8 @@
   "isMetaQuest": true,
   "horizonOSAppMode": "immersive",
   "fullScopeUrl": "https://spaceballsballs.netlify.app/",
-  "minSdkVersion": 23,
-  "orientation": "default",
+  "minSdkVersion": 32,
+  "orientation": "landscape",
   "fingerprints": [],
   "additionalTrustedOrigins": [],
   "retainedBundles": [],
@@ -50,5 +50,5 @@
   "fileHandlers": [],
   "launchHandlerClientMode": "",
   "displayOverride": [],
-  "appVersion": "1"
+  "appVersion": "2.1.0"
 }

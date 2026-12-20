@@ -54,7 +54,7 @@ function startMockSite({ assetlinks = true, leakReadme = false, badFingerprint =
     let file = null;
     if (p === '/' || p === '/index.html') file = 'index.html';
     else if (PUBLIC_FILES.includes(p)) file = p.slice(1);
-    else if (/^\/icons\/icon-(192|512|512-maskable)\.png$/.test(p)) file = p.slice(1);
+    else if (/^\/icons\/icon-(192|512|512-maskable|48-monochrome)\.png$/.test(p)) file = p.slice(1);
     else if (/^\/src\/[a-z0-9_-]+\.js$/.test(p)) file = p.slice(1);
     if (!file) { res.writeHead(404, { 'Content-Type': 'text/plain' }); return res.end('Not found'); }
     const buf = fs.readFileSync(path.join(root, file));
@@ -87,6 +87,8 @@ await test('store preflight passes on a correctly deployed site (manifest, icons
     assert.ok(r.out.includes('PASS  assetlinks.json lists the signing certificate SHA-256 fingerprint'), 'fingerprint verified');
     assert.ok(r.out.includes('PASS  not deployed: /icons/Designer.png'), 'source artwork not deployed');
     assert.ok(r.out.includes('PASS  not deployed: /android.keystore'), 'keystore not deployed');
+    assert.ok(r.out.includes('PASS  not deployed: /twa-manifest.json'), 'Bubblewrap manifest not deployed');
+    assert.ok(r.out.includes('PASS  icon monochrome 48x48 resolves as 48x48 PNG'), 'monochrome icon checked');
     assert.ok(/\d+ passed, 0 failed\./.test(r.out), 'summary reports zero failures');
     // Without package/fingerprint the assetlinks entry is still checked structurally.
     const r2 = await runCheck(url, ['--allow-http']);
@@ -136,8 +138,44 @@ await test('store release documentation + npm script are present (STORE_RELEASE.
   const vi = read('.vercelignore');
   assert.ok(vi.split(/\r?\n/).includes('icons/Designer.png'), '.vercelignore keeps Designer.png source art off the public host');
   const wf = read('.github/workflows/pages.yml');
-  assert.ok(wf.includes('icons/icon-192.png') && wf.includes('icons/icon-512.png') && wf.includes('icons/icon-512-maskable.png') && !wf.includes('cp -r src audio icons'), 'Pages workflow stages only the three published icon PNGs');
+  assert.ok(wf.includes('icons/icon-192.png') && wf.includes('icons/icon-512.png') && wf.includes('icons/icon-512-maskable.png') && wf.includes('icons/icon-48-monochrome.png') && !wf.includes('cp -r src audio icons'), 'Pages workflow stages only the four published icon PNGs');
   assert.ok(wf.includes('cp -r src audio _site/') || (wf.includes('cp -r src _site/') && wf.includes('cp -r audio _site/')), 'Pages workflow still stages src + audio');
+  assert.ok(fs.existsSync(path.join(root, 'netlify.toml')), 'netlify.toml present for the Netlify host');
+  const nt = read('netlify.toml');
+  assert.ok(nt.includes('publish = "dist"') && nt.includes('dist/.well-known') && nt.includes('/sw.js'), 'netlify.toml stages the static PWA + assetlinks and sets sw.js headers');
+});
+
+await test('Bubblewrap project in the repo is release-ready (immersive mode, SDK levels, assetlinks, no build cache)', () => {
+  const twa = JSON.parse(read('twa-manifest.json'));
+  assert.equal(twa.packageId, 'com.newearthgames.spaceballs');
+  assert.equal(twa.host, 'spaceballsballs.netlify.app');
+  assert.equal(twa.isMetaQuest, true);
+  assert.equal(twa.horizonOSAppMode, 'immersive', 'immersive WebXR app mode');
+  assert.ok(twa.minSdkVersion >= 29 && twa.minSdkVersion <= 34, 'twa minSdkVersion within Meta accepted range (got ' + twa.minSdkVersion + ')');
+  assert.equal(twa.enableXRScene, true, 'USE_SCENE permission for mixed reality');
+  assert.ok(!twa.features || !twa.features.horizonBilling || !twa.features.horizonBilling.enabled, 'no Horizon Billing (no IAP)');
+  const g = read('app/build.gradle');
+  assert.ok(/compileSdkVersion 34/.test(g), 'compileSdk 34');
+  assert.ok(/minSdkVersion 32/.test(g), 'minSdk 32');
+  assert.ok(/targetSdkVersion 34/.test(g) && /ExpiredTargetSdkVersion/.test(g), 'targetSdk 34 with lint suppression');
+  assert.ok(!/jcenter\(\)/.test(g + read('build.gradle') + read('settings.gradle')), 'no jcenter() repositories');
+  assert.ok(g.includes("resValue \"string\", \"horizonOSAppMode\", 'immersive'"), 'Gradle resValue horizonOSAppMode immersive');
+  // Digital Asset Links: real Android namespace + the app package; fingerprint must be the signing cert SHA-256.
+  const links = JSON.parse(read('.well-known/assetlinks.json'));
+  assert.ok(Array.isArray(links) && links.length >= 1, 'assetlinks array');
+  const entry = links.find((l) => l.relation && l.relation.includes('delegate_permission/common.handle_all_urls'));
+  assert.ok(entry, 'handle_all_urls relation');
+  assert.equal(entry.target.namespace, 'android_app', 'assetlinks target namespace must be android_app');
+  assert.equal(entry.target.package_name, 'com.newearthgames.spaceballs');
+  assert.ok(Array.isArray(entry.target.sha256_cert_fingerprints) && entry.target.sha256_cert_fingerprints.length >= 1, 'signing cert fingerprint present');
+  for (const fp of entry.target.sha256_cert_fingerprints) {
+    assert.ok(/^([0-9A-F]{2}:){31}[0-9A-F]{2}$/.test(fp), 'SHA-256 fingerprint format: ' + fp);
+  }
+  // Build cache must stay untracked; signing keys never committed.
+  const gi = read('.gitignore');
+  for (const e of ['.gradle/', 'app/build/', '*.keystore', '*.jks']) assert.ok(gi.split(/\r?\n/).includes(e), '.gitignore includes ' + e);
+  const vi = read('.vercelignore');
+  for (const e of ['app', 'twa-manifest.json', 'gradlew', 'store_icon.png', 'icons/Designer.png']) assert.ok(vi.split(/\r?\n/).includes(e), '.vercelignore excludes ' + e);
 });
 
 console.log(`\n${passed} store release preflight tests passed.`);

@@ -6,3 +6,11 @@ certs/
 _site/
 *.keystore
 *.jks
+
+.gradle/
+app/build/
+build/
+local.properties
+.idea/
+.kotlin/
+dist/

@@ -107,7 +107,7 @@ async function main() {
     const startOk = !!(start && scope && start.origin === ORIGIN && start.pathname.startsWith(scope.pathname));
     report(startOk, 'start_url is same-origin and inside scope', manifest.start_url + ' / ' + manifest.scope);
     const icons = Array.isArray(manifest.icons) ? manifest.icons : [];
-    const wanted = [['any', '192x192'], ['any', '512x512'], ['maskable', '512x512']];
+    const wanted = [['any', '192x192'], ['any', '512x512'], ['maskable', '512x512'], ['monochrome', '48x48']];
     for (const [purpose, sizes] of wanted) {
       const icon = icons.find((i) => String(i.purpose || '').split(/\s+/).includes(purpose) && i.sizes === sizes);
       if (!icon) { report(false, `manifest icon ${purpose} ${sizes}`); continue; }
@@ -147,7 +147,7 @@ async function main() {
   }
 
   // 5) Dev/test/signing files must never be served from the public host.
-  for (const path of ['/server.js', '/certs/key.pem', '/tests/extended.test.mjs', '/package.json', '/README.md', '/scripts/generate-icons.mjs', '/android.keystore', '/icons/Designer.png']) {
+  for (const path of ['/server.js', '/certs/key.pem', '/tests/extended.test.mjs', '/package.json', '/README.md', '/scripts/generate-icons.mjs', '/android.keystore', '/icons/Designer.png', '/twa-manifest.json', '/app/build.gradle', '/build.gradle', '/gradlew', '/store_icon.png', '/manifest-checksum.txt', '/netlify.toml']) {
     const res = await get(ORIGIN + path);
     report(res.ok && res.status !== 200, 'not deployed: ' + path, res.ok ? 'status ' + res.status : 'unreachable');
   }

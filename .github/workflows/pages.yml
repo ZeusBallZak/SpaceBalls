@@ -37,7 +37,7 @@ jobs:
           mkdir -p _site/icons
           cp index.html style.css privacy.html manifest.webmanifest sw.js _site/
           cp -r src audio _site/
-          cp icons/icon-192.png icons/icon-512.png icons/icon-512-maskable.png _site/icons/
+          cp icons/icon-192.png icons/icon-512.png icons/icon-512-maskable.png icons/icon-48-monochrome.png _site/icons/
           if [ -d .well-known ]; then cp -r .well-known _site/; fi
           if [ -f CNAME ]; then cp CNAME _site/; fi
       - name: Configure Pages

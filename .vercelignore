@@ -17,3 +17,16 @@ _site
 *.jks
 # source icon artwork (only the three generated icon PNGs are published)
 icons/Designer.png
+
+# Bubblewrap / Android project (packaging inputs ? never served publicly)
+app
+build.gradle
+settings.gradle
+gradle.properties
+gradlew
+gradlew.bat
+gradle
+.gradle
+twa-manifest.json
+store_icon.png
+manifest-checksum.txt

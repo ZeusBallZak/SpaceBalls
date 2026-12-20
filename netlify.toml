@@ -1,0 +1,25 @@
+# Netlify deployment for SpaceBalls (https://spaceballsballs.netlify.app/).
+# Stages ONLY the static WebXR PWA into dist/ so the Bubblewrap / Android
+# project, tests, scripts, docs, certificates and icon source art are never
+# published. `.well-known/assetlinks.json` is served from the origin root.
+[build]
+  command = "rm -rf dist && mkdir -p dist/icons dist/.well-known && cp index.html style.css privacy.html manifest.webmanifest sw.js dist/ && cp -r src audio dist/ && cp icons/icon-192.png icons/icon-512.png icons/icon-512-maskable.png icons/icon-48-monochrome.png dist/icons/ && cp .well-known/assetlinks.json dist/.well-known/ && if [ -f CNAME ]; then cp CNAME dist/; fi"
+  publish = "dist"
+
+[[headers]]
+  for = "/sw.js"
+  [headers.values]
+    Cache-Control = "no-cache, no-store, must-revalidate"
+    Service-Worker-Allowed = "/"
+
+[[headers]]
+  for = "/manifest.webmanifest"
+  [headers.values]
+    Content-Type = "application/manifest+json; charset=utf-8"
+    Cache-Control = "no-cache"
+
+[[headers]]
+  for = "/.well-known/assetlinks.json"
+  [headers.values]
+    Content-Type = "application/json; charset=utf-8"
+    Cache-Control = "no-cache"

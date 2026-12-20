@@ -83,26 +83,32 @@ await test('manifest.webmanifest is a valid installable WebXR PWA manifest with 
   assert.equal(manifest.name, 'SpaceBalls');
   assert.equal(manifest.short_name, 'SpaceBalls');
   assert.equal(manifest.display, 'standalone');
-  assert.equal(manifest.scope, './', 'relative scope works at the domain root and on project subpaths');
-  assert.equal(manifest.start_url, './', 'start_url is the relative app root (direct mixed-reality launch)');
-  assert.equal(manifest.id, './');
+  assert.ok(['./', '/'].includes(manifest.scope), 'scope resolves to the web root (relative or root-absolute)');
+  assert.ok(['./', '/'].includes(manifest.start_url), 'start_url is the app root (direct mixed-reality launch)');
+  assert.ok(['./', '/'].includes(manifest.id), 'manifest id');
   assert.equal(manifest.theme_color, '#05030f');
   assert.equal(manifest.background_color, '#05030f');
+  assert.equal(manifest.orientation, 'landscape');
   assert.ok(typeof manifest.description === 'string' && manifest.description.length >= 30 && manifest.description.length <= 300, 'store-friendly description');
-  assert.ok(Array.isArray(manifest.icons) && manifest.icons.length >= 3, 'icons array');
+  assert.ok(Array.isArray(manifest.icons) && manifest.icons.length >= 4, 'icons array (any 192/512, maskable 512, monochrome 48)');
   const icons = Object.fromEntries(manifest.icons.map((i) => [i.purpose + ':' + i.sizes, i]));
-  for (const key of ['any:192x192', 'any:512x512', 'maskable:512x512']) {
+  for (const key of ['any:192x192', 'any:512x512', 'maskable:512x512', 'monochrome:48x48']) {
     const icon = icons[key];
     assert.ok(icon, 'manifest has ' + key + ' icon');
     assert.equal(icon.type, 'image/png');
-    const png = pngInfo(icon.src);
+    const src = icon.src.replace(/^\//, '');
+    const png = pngInfo(src);
     const [w, h] = icon.sizes.split('x').map(Number);
     assert.equal(png.width, w, icon.src + ' width');
     assert.equal(png.height, h, icon.src + ' height');
     assert.equal(png.bitDepth, 8, icon.src + ' 8-bit');
     assert.ok(png.colorType === 2 || png.colorType === 6, icon.src + ' RGB/RGBA PNG');
-    assert.ok(pngAllOpaque(png.buf), icon.src + ' is fully opaque (no transparency / rounded corners)');
-    assert.ok(png.buf.length > 15000, icon.src + ' has real artwork');
+    if (key.startsWith('monochrome')) {
+      assert.ok(png.buf.length > 1000, icon.src + ' monochrome icon present');
+    } else {
+      assert.ok(pngAllOpaque(png.buf), icon.src + ' is fully opaque (no transparency / rounded corners)');
+      assert.ok(png.buf.length > 15000, icon.src + ' has real artwork');
+    }
   }
   // Designer source artwork stays in the repo; generated icons must not be
   // silently overwritten by the procedural fallback generator.
@@ -308,7 +314,8 @@ await test('store-installed WebXR PWA auto-launch: getDigitalGoodsService + imme
   const endFn = main.slice(main.indexOf('function handleXREnd() {'), main.indexOf('function cleanupXR() {'));
   assert.ok(endFn.includes("showLaunchGate('Mixed-reality session ended. Tap Enter Mixed Reality to jump back in.');") && endFn.includes('ui.btnXr.disabled = false;'), 'session end shows gate with retry button');
   // manifest + CSS
-  assert.equal(manifest.start_url, './');
+  assert.ok(['./', '/'].includes(manifest.start_url));
+  assert.ok(manifest.icons.some((i) => i.purpose === 'maskable') && manifest.icons.some((i) => i.purpose === 'monochrome'), 'maskable + monochrome icons declared');
   const css = read('style.css');
   assert.ok(css.includes('.launch-gate {') && css.includes('.launch-card {') && css.includes('.gate-icon {'), 'launch gate styles');
   assert.ok(css.includes('url("icons/icon-512.png")'), 'gate emblem reuses the procedural app icon');
@@ -393,7 +400,7 @@ await test('privacy.html: complete, labelled privacy policy (no data collected, 
 await test('deployment config ignores dev/test files (Vercel ignore + headers, GitHub Pages workflow, signing keys ignored)', () => {
   assert.ok(exists('.vercelignore') && exists('vercel.json') && exists('.github/workflows/pages.yml'), 'deploy files exist');
   const vi = read('.vercelignore');
-  for (const entry of ['tests', 'certs', 'scripts', 'server.js', 'README.md', '.git', '*.keystore', '*.jks']) {
+  for (const entry of ['tests', 'certs', 'scripts', 'server.js', 'README.md', '.git', '*.keystore', '*.jks', 'icons/Designer.png', 'app', 'twa-manifest.json', '.gradle']) {
     assert.ok(vi.split(/\r?\n/).includes(entry), '.vercelignore excludes ' + entry);
   }
   const vj = JSON.parse(read('vercel.json'));
@@ -404,7 +411,7 @@ await test('deployment config ignores dev/test files (Vercel ignore + headers, G
   assert.ok(mfHeader && mfHeader.headers.some((h) => h.key === 'Content-Type' && /application\/manifest\+json/.test(h.value)), 'manifest served as application/manifest+json');
   assert.ok(vj.headers.some((h) => h.source === '/.well-known/assetlinks.json'), 'assetlinks.json header rule ready');
   const wf = read('.github/workflows/pages.yml');
-  for (const t of ['cp index.html style.css privacy.html manifest.webmanifest sw.js _site/', 'cp -r src audio _site/', 'cp icons/icon-192.png icons/icon-512.png icons/icon-512-maskable.png _site/icons/', 'actions/upload-pages-artifact', 'actions/deploy-pages']) {
+  for (const t of ['cp index.html style.css privacy.html manifest.webmanifest sw.js _site/', 'cp -r src audio _site/', 'cp icons/icon-192.png icons/icon-512.png icons/icon-512-maskable.png icons/icon-48-monochrome.png _site/icons/', 'actions/upload-pages-artifact', 'actions/deploy-pages']) {
     assert.ok(wf.includes(t), 'pages workflow stages: ' + t);
   }
   assert.ok(!/cp -r (tests|certs|scripts)|cp server\.js/.test(wf), 'pages workflow never stages tests/certs/scripts/server');

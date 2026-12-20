@@ -7,8 +7,10 @@ Meta Quest Browser's engine with no browser UI; the installed app launches **str
 reality** (no landing page, no desktop preview).
 
 ```
-hosted PWA (this repo) → bubblewrap TWA APK (immersive) → /.well-known/assetlinks.json → ALPHA/BETA → Production review
+Netlify: https://spaceballsballs.netlify.app/ (netlify.toml stages only the static PWA) -> bubblewrap TWA APK (com.newearthgames.spaceballs, immersive) -> https://spaceballsballs.netlify.app/.well-known/assetlinks.json -> ALPHA/BETA test -> Production review
 ```
+
+**Current project values:** host `spaceballsballs.netlify.app`, package id `com.newearthgames.spaceballs`, app mode `immersive`, version 2.1.0 (versionCode 1), no IAP / Horizon Billing. The Bubblewrap project (`twa-manifest.json`, `app/build.gradle`, `build.gradle`, `settings.gradle`, `gradle.properties`, `gradlew`, `gradlew.bat`), `store_icon.png`, `icons/icon-48-monochrome.png` and `.well-known/assetlinks.json` live in the repo root; build caches (`.gradle/`, `app/build/`) and keystores are git-ignored.
 
 ## What is already prepared in this repository
 
@@ -17,12 +19,13 @@ hosted PWA (this repo) → bubblewrap TWA APK (immersive) → /.well-known/asset
 | Landing / intro page | **Removed** — no `#landing` markup, no `src/landing.js`, no landing CSS. Only the compact `#launch-gate` exists (splash / unsupported / offline / error / session-end retry + privacy link). |
 | Desktop preview | **Disabled** — `DESKTOP_PREVIEW_ENABLED = false`, no buttons/listeners, no `?preview=1` entry. |
 | Store PWA auto-launch | In a store-installed PWA (`window.getDigitalGoodsService` is exposed **and** `immersive-ar` is supported) the game calls `enterXR()` → `requestSession('immersive-ar', …)` immediately after page load — no landing tap (Meta WebXR PWA guide; the app-icon tap counts as user activation). A regular browser tab with XR support gets the gate with an enabled **Enter Mixed Reality** button (the tap supplies user activation). |
-| Web App Manifest | `manifest.webmanifest`: `name`/`short_name` SpaceBalls, relative `id`/`scope`/`start_url` (`./`), `display: standalone`, `orientation: landscape`, `theme_color`/`background_color` `#05030f`, icons: 192 `any`, 512 `any`, 512 `maskable` (all 8-bit opaque PNGs from `icons/Designer.png`; the procedural generator in `scripts/generate-icons.mjs` refuses to overwrite them without `--force`). |
+| Web App Manifest | `manifest.webmanifest`: `name`/`short_name` SpaceBalls, root `id`/`scope`/`start_url` (`/`), `display: standalone`, `orientation: landscape`, `theme_color`/`background_color` `#05030f`, icons: 192 `any`, 512 `any`, 512 `maskable`, 48 `monochrome` (opaque PNGs rendered from `icons/Designer.png`; the fallback generator `scripts/generate-icons.mjs` refuses to overwrite them without `--force`). |
 | Service worker | `sw.js` (`spaceballs-v2.1.0-3`): precaches the shell + every `src/*.js`, network-first for shell/navigation with cached `index.html` fallback, stale-while-revalidate for `audio/**`, bypasses `/api/`, `/tests/`, `/.well-known/`, `sw.js`. **Bump `CACHE_VERSION` on every web deploy.** |
 | Lifecycle / VRC readiness | In-VR camera-locked loading ring; hidden-session pause via `XRSession.visibilitychange` (music stops, AudioContext suspended, simulation/input skipped; resumes with fresh dt); in-app Exit button + retry gate (no dead ends); offline notice + automatic retry on `online`; friendly Meta-only error copy (no developer hints off localhost); no accounts, analytics, ads, camera upload, or user data. |
 | Privacy policy | `privacy.html` — no personal data collected, passthrough camera/depth processed on-device only, cache explanation, hosting logs, deletion requests, contact. Linked from the launch gate. |
-| Deployment | `.vercelignore` + `vercel.json` (serves static game only; `sw.js` no-cache, manifest content type, `assetlinks.json` header rule), `.github/workflows/pages.yml` (stages only the static game + the three published icon PNGs + optional `.well-known/` and `CNAME`). `icons/Designer.png` and all `*.md` stay off the public host. |
-| Preflight checker | `npm run store:check -- https://<domain> com.zeusballzak.spaceballs "<SHA256 fingerprint>"` runs `scripts/store-release-check.mjs` against the deployed site (HTTPS, gate/no-landing, manifest, icons, sw, privacy, assetlinks, dev-file leak checks). |
+| Deployment | `netlify.toml` (host `https://spaceballsballs.netlify.app/`): builds `dist/` with only the static PWA (`index.html`, `style.css`, `privacy.html`, `manifest.webmanifest`, `sw.js`, `src/`, `audio/`, the four icon PNGs, `.well-known/assetlinks.json`) and sets no-cache headers for `sw.js`/manifest/assetlinks. `.vercelignore` + `vercel.json` + `.github/workflows/pages.yml` do the same for Vercel / GitHub Pages. The Bubblewrap/Android files, `tests/`, `scripts/`, `certs/`, docs, `icons/Designer.png`, `store_icon.png` and `manifest-checksum.txt` stay off the public host. |
+| Bubblewrap project | `twa-manifest.json`: package `com.newearthgames.spaceballs`, host `spaceballsballs.netlify.app`, `isMetaQuest: true`, `horizonOSAppMode: "immersive"`, `enableXRScene: true` (USE_SCENE), no Horizon Billing, `minSdkVersion: 32`, dark `#05030F` theme/background, landscape, version 2.1.0 (code 1). `app/build.gradle`: `compileSdkVersion 34`, `minSdkVersion 32`, `targetSdkVersion 34` (with `//noinspection ExpiredTargetSdkVersion`), AGP 8.9.1; `build.gradle` uses `mavenCentral()` (no `jcenter()`). `.well-known/assetlinks.json`: `namespace: "android_app"`, package `com.newearthgames.spaceballs`, SHA-256 fingerprint. |
+| Preflight checker | `npm run store:check -- https://spaceballsballs.netlify.app/ com.newearthgames.spaceballs "<SHA256 fingerprint>"` runs `scripts/store-release-check.mjs` against the deployed site (HTTPS, gate/no-landing, manifest, icons incl. maskable + monochrome, sw, privacy, assetlinks package/fingerprint, dev/Bubblewrap file leak checks). |
 | Tests | `npm.cmd test` (72+ suites incl. `launch-gate`, `pwa`, `store-release`). |
 
 > PowerShell note: if `npm`/`bubblewrap` fail with *"running scripts is disabled"*, use `npm.cmd` /
@@ -34,31 +37,39 @@ hosted PWA (this repo) → bubblewrap TWA APK (immersive) → /.well-known/asset
 ## 1. Deploy the static site to public HTTPS
 
 Only static files may be public: `index.html`, `style.css`, `privacy.html`, `manifest.webmanifest`,
-`sw.js`, `icons/icon-192.png`, `icons/icon-512.png`, `icons/icon-512-maskable.png`, `src/*.js`,
-`audio/**`, and later `/.well-known/assetlinks.json` (+ `CNAME` if you use a custom domain).
+`sw.js`, `icons/icon-192.png`, `icons/icon-512.png`, `icons/icon-512-maskable.png`,
+`icons/icon-48-monochrome.png`, `src/*.js`, `audio/**` and `.well-known/assetlinks.json`
+(+ `CNAME` if you use a custom domain).
 
-- **Vercel** (root domain, recommended — `.vercelignore` + `vercel.json` already configured):
+- **Netlify (current host `https://spaceballsballs.netlify.app/`)**: connect the GitHub repo (or
+  `netlify deploy --prod`) ? Netlify runs the `netlify.toml` build command, which stages only the
+  static PWA into `dist/` and publishes it (including `.well-known/assetlinks.json`), and sets
+  `sw.js`/manifest/assetlinks headers. If deploying manually, drag **only** the static files listed
+  above onto Netlify Deploys, never the whole repo. **Re-deploy after every web change** ? the live
+  site must match this repo (bump `CACHE_VERSION` in `sw.js` first).
+- **Vercel** (alternative ? `.vercelignore` + `vercel.json` already configured):
   ```powershell
   npx.cmd vercel@latest deploy --prod --yes
   ```
-  Use the canonical production alias (`https://<project>.vercel.app` or custom domain) as `<domain>`;
+  Use the canonical production alias (https://<project>.vercel.app or custom domain) as `<domain>`;
   per-deployment hashed URLs may be protected by Deployment Protection (401) and cannot be used.
-- **GitHub Pages**: enable *Settings → Pages → Source: GitHub Actions*; `.github/workflows/pages.yml`
+- **GitHub Pages**: enable *Settings -> Pages -> Source: GitHub Actions*; `.github/workflows/pages.yml`
   stages the static game only. **Important:** Digital Asset Links must live at the **origin root**
   (`https://<host>/.well-known/assetlinks.json`). A project page lives at
-  `https://<user>.github.io/SpaceBalls/`, so its `.well-known` would land under `/SpaceBalls/` — use a
+  `https://<user>.github.io/SpaceBalls/`, so its `.well-known` would land under `/SpaceBalls/` ? use a
   custom domain (`CNAME` file) or a `<user>.github.io` user site for the store package.
-- **Cloudflare Pages / Netlify**: publish directory = repo root; exclude `tests/`, `certs/`,
-  `scripts/`, `server.js`, `package.json`, `README.md`, `STORE_RELEASE.md`, `icons/Designer.png`.
 
-Verify the deployed site (before packaging):
+Verify the deployed site (before packaging / uploading):
 
 ```powershell
-curl.exe -s -o NUL -w "%{http_code} %{content_type}`n" https://<domain>/
-curl.exe -s https://<domain>/manifest.webmanifest
-node scripts/store-release-check.mjs https://<domain>      # exits 0 when structure is OK (assetlinks pending)
+curl.exe -s -o NUL -w "%{http_code} %{content_type}`n" https://spaceballsballs.netlify.app/
+curl.exe -s https://spaceballsballs.netlify.app/manifest.webmanifest
+curl.exe -s https://spaceballsballs.netlify.app/.well-known/assetlinks.json
+node scripts/store-release-check.mjs https://spaceballsballs.netlify.app/ com.newearthgames.spaceballs "<SHA-256>"
 ```
 
+All preflight checks must pass (`0 failed`). The live site currently still serves the old build
+(with `src/landing.js`) until this repo is re-deployed to Netlify.
 The deployed site must stay online permanently — the TWA loads it live.
 
 ---
@@ -70,7 +81,7 @@ The deployed site must stay online permanently — the TWA loads it live.
    entity). Unverified organisations cannot publish or update apps.
 2. Enable **Developer Mode** on the Quest 3 / 3S and install Android Platform Tools (`adb`).
 3. Create the app: **Create a New App** → name `SpaceBalls` → Platform **Meta Horizon Store** → Create.
-   Note the numeric **App ID** (only needed for IAP; `"0"` is fine for non-IAP builds).
+   Note the numeric **App ID** (only needed for IAP; `"0"` is fine for non-IAP builds). The Android package id is fixed as `com.newearthgames.spaceballs` in `twa-manifest.json`.
 4. An organisation admin must accept the **Developer Distribution Agreement** once
    (`.../manage/organizations/<ORG_ID>/legal-documents/`) — otherwise the first upload fails with
    *"must first agree to our Developer Distribution Agreement"*.
@@ -162,11 +173,16 @@ Key answers: app name `SpaceBalls`, package id `com.zeusballzak.spaceballs`, **H
 
 ### 3d. Generated Gradle project checks (Meta release manifest / VRC packaging)
 
-In `app/build.gradle`: `targetSdk = 34` (Meta accepts 34 for immersive apps; add
-`//noinspection ExpiredTargetSdkVersion` above it if Gradle warns), `minSdkVersion` 29–34 (32
-recommended), replace any `jcenter()` with `mavenCentral()`. Bubblewrap generates `AndroidManifest.xml`
-with TWA intent filters and Meta Quest flags; the upload validator reports any missing release
-fields. Verify the APK:
+Already applied in this repo: `app/build.gradle` has `compileSdkVersion 34`, `minSdkVersion 32`,
+`targetSdkVersion 34` (with `//noinspection ExpiredTargetSdkVersion`), `twa-manifest.json` has
+`minSdkVersion: 32`, and `build.gradle` uses `mavenCentral()` (no `jcenter()`). **Caveat:**
+`bubblewrap update` regenerates the Gradle project from Bubblewrap's template, which resets Meta
+Quest builds to `compileSdkVersion 32` / `targetSdkVersion 32` ? re-apply the SDK 34 + minSdk 32
+edits after running `update` and before `build`. The repo holds only part of the Bubblewrap project
+(`twa-manifest.json`, `app/build.gradle`, `build.gradle`, `settings.gradle`, `gradle.properties`,
+`gradlew`, `gradlew.bat`); on the build machine run `bubblewrap update` in the full project folder
+(it regenerates `app/src/main/AndroidManifest.xml`, the Gradle wrapper and resources from
+`twa-manifest.json`) before `bubblewrap build`. Verify the APK:
 
 ```powershell
 $BT = Get-ChildItem "$env:USERPROFILE\.bubblewrap\android_sdk\build-tools" -Directory | Sort-Object Name | Select-Object -Last 1
@@ -178,18 +194,25 @@ The `apksigner` SHA-256 must match the signing certificate used for `assetlinks.
 
 ### 3e. Digital Asset Links (required for an immersive TWA to launch)
 
+> **Verify the fingerprint before submitting!** The fingerprint currently in `.well-known/assetlinks.json`
+> (`14:6D:E9:...:44:E5`) is the well-known Android *debug* keystore SHA-256 (a common placeholder). It
+> must be the SHA-256 of the **release keystore that signs `app-release-signed.apk`**
+> (`keytool -list -v -keystore android.keystore -alias android` or `bubblewrap.cmd fingerprint generateAssetLinks`).
+> Also check `signingKey.path` in `twa-manifest.json` (`C:\Users\User\source\SpaceBalls-quest-pwa\android.keystore`)
+> points at the keystore on the build machine. A mismatched fingerprint blocks the immersive TWA from launching.
+
 ```powershell
 bubblewrap.cmd fingerprint generateAssetLinks
 ```
 
-Publish the generated file at `https://<domain>/.well-known/assetlinks.json`:
+Publish the generated file at `https://spaceballsballs.netlify.app/.well-known/assetlinks.json` (already tracked in this repo at `.well-known/assetlinks.json` ? update the fingerprint, commit, redeploy):
 
 ```json
 [{
   "relation": ["delegate_permission/common.handle_all_urls"],
   "target": {
     "namespace": "android_app",
-    "package_name": "com.zeusballzak.spaceballs",
+    "package_name": "com.newearthgames.spaceballs",
     "sha256_cert_fingerprints": ["<SHA-256 from the signing keystore>"]
   }
 }]
