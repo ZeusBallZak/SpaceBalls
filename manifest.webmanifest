@@ -1,34 +1,21 @@
 {
   "name": "SpaceBalls",
   "short_name": "SpaceBalls",
-  "id": "./",
-  "start_url": "./",
-  "scope": "./",
+  "start_url": "https://spaceballsballs.netlify.app/",
+  "scope": "https://spaceballsballs.netlify.app/",
   "display": "standalone",
-  "orientation": "landscape",
-  "background_color": "#05030f",
-  "theme_color": "#05030f",
-  "description": "SpaceBalls is a WebXR mixed-reality planet shooter: 156 weapons, 32 living worlds, physics-driven destruction and real-room occlusion on Meta Quest.",
-  "lang": "en",
-  "categories": ["games", "entertainment"],
+  "background_color": "#ffffff",
+  "theme_color": "#ffffff",
   "icons": [
     {
-      "src": "icons/icon-192.png",
-      "sizes": "192x192",
+      "src": "/images/icon-192.png",
       "type": "image/png",
-      "purpose": "any"
+      "sizes": "192x192"
     },
     {
-      "src": "icons/icon-512.png",
-      "sizes": "512x512",
+      "src": "/images/icon-512.png",
       "type": "image/png",
-      "purpose": "any"
-    },
-    {
-      "src": "icons/icon-512-maskable.png",
-      "sizes": "512x512",
-      "type": "image/png",
-      "purpose": "maskable"
+      "sizes": "512x512"
     }
   ]
 }
