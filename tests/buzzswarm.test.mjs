@@ -771,12 +771,6 @@ test('wiring: scene builds bee mesh + lime shell, main passes buzzSwarms to both
   const shaders = read('src/shaders.js');
   assert.ok(shaders.includes('export const BEE_VS') && shaders.includes('export const BEE_FS') && shaders.includes('export const BUZZ_LIME_VS') && shaders.includes('export const BUZZ_LIME_FS'));
 
-  const html = read('index.html');
-  assert.ok(/156<\/b> weapons/.test(html) && /156-weapon arsenal/.test(html), 'landing page shows 156 weapons');
-  assert.ok(html.includes('Hunt crystals for 155 powerups'), 'landing page shows 41 powerups');
-  assert.ok(html.includes('a Buzz Swarm whose flock of bees flies to the target planet or spaceship, stings it until it turns lime green and explodes'), 'landing copy describes Buzz Swarm');
-  assert.ok(html.includes('a Buzz Swarm of bees that stings a target lime green and explodes'), 'feature card mentions Buzz Swarm');
-
   const readme = read('README.md');
   assert.ok(readme.includes('**Buzz Swarm**') && readme.includes('BUZZ_BEE_COUNT') && readme.includes('BUZZ_STING_TIME') && readme.includes('BUZZ_FLY_TIME') && readme.includes('BEE_VS') && readme.includes('BUZZ_LIME_VS') && readme.includes('buildBee') && readme.includes('lime green'), 'README documents Buzz Swarm');
   assert.ok(readme.includes('PLANET_SPAWN_HISTORY') && readme.includes('PLANET_HISTORY_CLEARANCE') && readme.includes('last 4'), 'README documents planet spawn history');

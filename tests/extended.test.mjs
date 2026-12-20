@@ -149,23 +149,12 @@ test('voices: every extended weapon has a VOICE_LINES entry, a valid 16-bit mono
   }
 });
 
-test('asset loader preloads 171 samples = 156 voices + 15 SFX; landing and README show the new counts', () => {
+test('asset loader preloads 171 samples = 156 voices + 15 SFX; README shows the new counts', () => {
   const fx = new AudioFx();
   const files = fx.sampleFiles();
   assert.equal(files.length, 171, '171 pre-calculated audio assets');
   assert.equal(new Set(files).size, 171, 'no duplicate sample URLs');
   assert.equal(Object.keys(VOICE_LINES).length, 156);
-  const html = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
-  assert.ok(/<b>156<\/b> weapons/.test(html), 'landing stats pill shows 156 weapons');
-  assert.ok(html.includes('156-weapon arsenal'), 'landing card title shows 156-weapon arsenal');
-  assert.ok(html.includes('Hunt crystals for 155 powerups'), 'landing card shows 155 powerups');
-  assert.ok(html.includes('Show all 104 new weapons'), 'landing page lists the extended arsenal');
-  for (const name of ['Echo Blaster', 'Bubble Shotgun', 'Moon Power', 'Noodles the Goose', 'Volcano', 'Ricochet Blaster', 'Ball Lightning', 'Slot Machine', 'Samurai', 'Meteor Strike']) {
-    assert.ok(html.includes(name), `landing page mentions ${name}`);
-  }
-  const landing = html.slice(html.indexOf('id="landing"'), html.indexOf('id="xr-overlay"'));
-  assert.ok(!/\bcm\b|centimet/i.test(landing), 'landing page has no cm/centimetre text');
-  assert.equal((html.slice(html.indexOf('class="features"'), html.indexOf('</main>')).match(/class="feature"/g) || []).length, 6, 'still six feature cards');
   const readme = fs.readFileSync(path.join(root, 'README.md'), 'utf8');
   assert.ok(/156 weapons/.test(readme) && /155 crystals|155 crystal/.test(readme) && /1\/155/.test(readme), 'README counts updated');
   assert.ok(readme.includes('Extended Arsenal') && readme.includes('Noodles the Goose') && readme.includes('Meteor Strike'), 'README documents the extended arsenal');

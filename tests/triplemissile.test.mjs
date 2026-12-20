@@ -301,10 +301,6 @@ test('wiring: game dispatch + shared homing code, powerup entry, voice line, lan
   assert.ok(proj.includes('this.missiles.push(m);\n    return m;'), 'spawnMissile returns the spawned missile');
   const audio = read('src/audio.js');
   assert.ok(audio.includes("triplemissile: 'audio/voice/triplemissile.wav'"), 'voice line mapping');
-  const html = read('index.html');
-  assert.ok(/156<\/b> weapons/.test(html) && /156-weapon arsenal/.test(html), 'landing page shows 156 weapons');
-  assert.ok(html.includes('a Triple Missile volley that launches three homing missiles in a tight circle formation'), 'landing copy describes Triple Missile');
-  assert.ok(html.includes('a triple-missile volley'), 'feature card mentions Triple Missile');
   const readme = read('README.md');
   assert.ok(readme.includes('**Triple Missile**') && readme.includes('TRIPLE_MISSILE_SPACING') && readme.includes('15 cm apart'), 'README documents Triple Missile');
   assert.ok(read('package.json').includes('node tests/triplemissile.test.mjs'), 'test script runs the Triple Missile tests');

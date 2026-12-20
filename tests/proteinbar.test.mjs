@@ -426,8 +426,6 @@ test('scene renders the first-person bar + bite shader + blue filter; main passe
   assert.ok(audio.includes('proteinChomp(kind = 1)') && audio.includes("proteinbar: 'audio/voice/proteinbar.wav'"));
   const shaderCheck = read('tests/shader-check.html');
   assert.ok(shaderCheck.includes('PROTEIN_VS') && shaderCheck.includes('BLUEFILTER_VS') && shaderCheck.includes("check('protein-bar-bites'") && shaderCheck.includes("check('blue-screen-filter'"));
-  const html = read('index.html');
-  assert.ok(/three-bite protein bar/i.test(html) && /10-second blue filter/i.test(html) && /blue filter/i.test(html), 'landing page mentions the protein bar + blue filter');
   assert.ok(read('README.md').includes('Protein Bar'), 'README documents the Protein Bar');
   const pkg = read('package.json');
   assert.ok(pkg.includes('node tests/proteinbar.test.mjs'), 'test script runs the protein bar tests');

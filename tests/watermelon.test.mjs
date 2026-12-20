@@ -547,8 +547,6 @@ test('watermelon weapon wiring: game, projectiles, debris shader look, scene, ma
   assert.ok(shSrc.includes('14: `if (pat == 14)') && shSrc.includes('if (uPattern == 14)'), 'shader has the rind + red flesh branches');
   const audioSrc = fs.readFileSync(path.join(root, 'src', 'audio.js'), 'utf8');
   assert.ok(audioSrc.includes('WATERMELON_FILE') && audioSrc.includes('watermelon() {') && audioSrc.includes('loadWatermelon()'), 'audio sample loader/player wired');
-  const html = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
-  assert.ok(html.includes('watermelon'), 'landing page mentions the watermelon');
 });
 
 (async () => {

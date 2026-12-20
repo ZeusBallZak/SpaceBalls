@@ -396,8 +396,6 @@ test('basketball wiring: game physics + callbacks, projectiles, shader look, sce
   assert.ok(audioSrc.includes('basketball(kind = \'floor\', impact = 4) {'), 'AudioFx has a synthesized rubber bounce sound');
   assert.ok(audioSrc.includes("basketball: 'audio/voice/basketball.wav'"), 'basketball voice line registered');
   assert.ok(fs.existsSync(path.join(root, 'audio', 'voice', 'basketball.wav')), 'basketball.wav voice line exists');
-  const html = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
-  assert.ok(html.includes('basketball'), 'landing page mentions the basketball');
   const readme = fs.readFileSync(path.join(root, 'README.md'), 'utf8');
   assert.ok(readme.includes('Basketball') || readme.includes('basketball'), 'README documents the basketball');
 });

@@ -1062,13 +1062,6 @@ test('wiring: Charlie registration, spawn/bark/scare methods, geometry + shaders
   const loader = read('tests/loader.test.mjs');
   assert.ok(loader.includes('171 pre-calculated') && loader.includes('files.length, 171') && loader.includes('voiceBuffers.size, 156'), 'loader counts updated to 171 assets / 156 voice lines');
 
-  const html = read('index.html');
-  assert.ok(/156<\/b> weapons/.test(html) && /156-weapon arsenal/.test(html), 'landing page shows 156 weapons');
-  assert.ok(html.includes('Hunt crystals for 155 powerups'), 'landing page shows 155 powerups');
-  assert.ok(html.includes('a Charlie the bulldog that chases after planets, barks at them and makes them shake with fear and run away'), 'landing copy describes Charlie chasing, barking and planets shaking with fear + running away');
-  const landing = html.slice(html.indexOf('id="landing"'), html.indexOf('id="xr-overlay"'));
-  assert.ok(!/\bcm\b|centimet/i.test(landing), 'no cm / centimetre text on the landing page');
-
   const readme = read('README.md');
   assert.ok(readme.includes('**Charlie**') && readme.includes('English bulldog') && readme.includes('woof-woof') && readme.includes('CHARLIE_CHASE_SPEED = 0.48') && readme.includes('CHARLIE_FEAR_RUN_SPEED = 0.62') && readme.includes('CHARLIE_FEAR_DURATION = 2.0') && readme.includes('charlieShakeOffset') && readme.includes('charlieFearSpeed') && readme.includes('charlie.wav') && readme.includes('uBark'), 'README documents Charlie chase/bark/fear-shake/run-away behavior');
   assert.ok(readme.includes('charlie-bark.wav') && readme.includes('BARK_GAIN = 0.85') && readme.includes('generate-charlie-bark.mjs') && readme.includes('4-second') && readme.includes('loadBark()'), 'README documents the 4-second bark WAV + generator + loader');

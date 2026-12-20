@@ -537,12 +537,6 @@ test('wiring: scene builds the env-mapped gold coin mesh + draw pass, main passe
   const shaders = read('src/shaders.js');
   assert.ok(shaders.includes('export const COIN_VS') && shaders.includes('export const COIN_FS') && shaders.includes('uniform sampler2D uEnvMap;'));
 
-  const html = read('index.html');
-  assert.ok(/156<\/b> weapons/.test(html) && /156-weapon arsenal/.test(html), 'landing page shows 156 weapons');
-  assert.ok(html.includes('Hunt crystals for 155 powerups'), 'landing page shows 41 powerups');
-  assert.ok(html.includes('an Abundance shower of gold coins with environment-map reflections that rain from the sky for 5 seconds, bounce off planets and pile up on the floor'), 'landing copy describes Abundance');
-  assert.ok(html.includes('an Abundance gold-coin shower that piles up on the floor and bounces off planets'), 'feature card mentions Abundance');
-
   const readme = read('README.md');
   assert.ok(readme.includes('**Abundance**') && readme.includes('ABUNDANCE_DURATION = 5.0') && readme.includes('ABUNDANCE_SPAWN_RATE') && readme.includes('ABUNDANCE_MAX_COINS') && readme.includes('ABUNDANCE_LINGER') && readme.includes('buildGoldCoin') && readme.includes('COIN_VS') && readme.includes('COIN_FS') && readme.includes('uEnvMap'), 'README documents Abundance');
   assert.ok(read('package.json').includes('node tests/abundance.test.mjs'), 'test script runs the Abundance tests');

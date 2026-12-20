@@ -17,10 +17,10 @@
   <canvas id="gl" aria-label="SpaceBalls scene"></canvas>
   <div id="crosshair" class="crosshair hidden" aria-hidden="true"></div>
 
-  <!-- Mixed-reality launch gate: SpaceBalls launches straight into WebXR
-       immersive-ar mixed reality (no intro screen, no desktop preview). This
-       compact gate is only shown while starting, or when mixed reality cannot
-       start / after the player exits the session, with a retry button. -->
+  <!-- Mixed-reality launch gate: SpaceBalls has no landing/intro page and no
+       desktop preview. It launches straight into WebXR immersive-ar mixed
+       reality; this compact gate is the only 2D screen (shown while starting,
+       when mixed reality cannot start, or after the player exits a session). -->
   <section id="launch-gate" class="launch-gate hidden" aria-live="polite">
     <div class="launch-card">
       <div class="gate-icon" aria-hidden="true"></div>
@@ -30,234 +30,8 @@
       <p id="error-msg" class="error-msg gate-error hidden" role="alert"></p>
       <button id="btn-xr" class="btn primary gate-btn" type="button" disabled><span class="btn-orbit" aria-hidden="true"></span><span class="btn-label">Enter Mixed Reality</span></button>
       <p class="gate-note">SpaceBalls runs in mixed reality on Meta Quest. Put on your headset and allow camera and spatial permissions when asked.</p>
+      <p class="gate-links"><a href="privacy.html">Privacy policy</a></p>
     </div>
-  </section>
-
-  <!-- Intro/marketing landing page: DISABLED (hidden, never shown). Kept in
-       the document as hidden reference markup for the game copy; the compact
-       #launch-gate above handles starting, errors and session end. -->
-  <section id="landing" class="landing hidden" aria-hidden="true" hidden>
-    <!-- Procedural animated deep-space backdrop (stars, shooting stars, ringed planet) -->
-    <canvas id="space-bg" class="space-bg" aria-hidden="true"></canvas>
-    <div class="space-nebula" aria-hidden="true"></div>
-    <div class="space-vignette" aria-hidden="true"></div>
-    <div class="space-scan" aria-hidden="true"></div>
-
-    <header class="landing-bar">
-      <div class="eyebrow"><span class="dot"></span> WEBXR · MIXED REALITY</div>
-      <div class="landing-sector">SECTOR 7G · MIXED-REALITY ARCADE</div>
-    </header>
-
-    <main class="hero">
-      <div class="title-stage">
-        <span class="title-star star-a" aria-hidden="true"></span>
-        <span class="title-star star-b" aria-hidden="true"></span>
-        <span class="title-star star-c" aria-hidden="true"></span>
-        <span class="title-star star-d" aria-hidden="true"></span>
-        <h1 class="title" aria-label="SPACEBALLS">
-          <!-- Original vector display font: geometric chamfered sci-fi lettering,
-               drawn procedurally as SVG strokes (no external font files). -->
-          <svg class="logo" viewBox="0 0 940 190" role="img" aria-hidden="true" focusable="false">
-                      <defs>
-                        <linearGradient id="sbLogoFill" x1="0" y1="0" x2="0" y2="1">
-                          <stop offset="0" stop-color="#ffffff" />
-                          <stop offset="0.26" stop-color="#cdf5ff" />
-                          <stop offset="0.48" stop-color="#7fe6ff" />
-                          <stop offset="0.68" stop-color="#9c8cff" />
-                          <stop offset="0.86" stop-color="#ff7bd8" />
-                          <stop offset="1" stop-color="#ffc172" />
-                        </linearGradient>
-                        <linearGradient id="sbLogoDepth" x1="0" y1="0" x2="0" y2="1">
-                          <stop offset="0" stop-color="#3a1c86" />
-                          <stop offset="1" stop-color="#0a0626" />
-                        </linearGradient>
-                        <linearGradient id="sbSheen" x1="0" y1="0" x2="1" y2="0">
-                          <stop offset="0" stop-color="#ffffff" stop-opacity="0" />
-                          <stop offset="0.5" stop-color="#ffffff" stop-opacity="0.9" />
-                          <stop offset="1" stop-color="#ffffff" stop-opacity="0" />
-                        </linearGradient>
-                        <radialGradient id="sbOrbitGlow" cx="0.5" cy="0.5" r="0.5">
-                          <stop offset="0" stop-color="#9df4ff" stop-opacity="0.95" />
-                          <stop offset="0.35" stop-color="#7f7bff" stop-opacity="0.45" />
-                          <stop offset="1" stop-color="#7f7bff" stop-opacity="0" />
-                        </radialGradient>
-                        <!-- Glyph skeletons (74 x 150 local box, stroke drawn by CSS) -->
-                        <g id="sbS">
-                          <path d="M64 22 L50 8 L24 8 L10 22 L10 50 L24 64 L52 76 L64 90 L64 128 L50 142 L24 142 L10 128" />
-                        </g>
-                        <g id="sbP">
-                          <path d="M10 142 L10 8 L54 8 L66 20 L66 60 L54 72 L10 72" />
-                        </g>
-                        <g id="sbA">
-                          <path d="M6 142 L27 8 L47 8 L68 142 M15 98 L59 98" />
-                        </g>
-                        <g id="sbC">
-                          <path d="M66 24 L52 8 L24 8 L10 22 L10 128 L24 142 L52 142 L66 126" />
-                        </g>
-                        <g id="sbE">
-                          <path d="M64 8 L10 8 L10 142 L64 142 M10 74 L54 74" />
-                        </g>
-                        <g id="sbB">
-                          <path d="M10 8 L10 142 M10 8 L52 8 L64 20 L64 58 L52 70 L10 70 M10 70 L56 70 L68 82 L68 128 L56 142 L10 142" />
-                        </g>
-                        <g id="sbL">
-                          <path d="M10 8 L10 142 L64 142" />
-                        </g>
-                        <mask id="sbLogoMask" maskUnits="userSpaceOnUse" x="0" y="0" width="940" height="190">
-                          <g class="logo-mask-glyphs" transform="translate(0 16)">
-                            <use href="#sbS" x="0" />
-                            <use href="#sbP" x="96" />
-                            <use href="#sbA" x="192" />
-                            <use href="#sbC" x="288" />
-                            <use href="#sbE" x="384" />
-                            <use href="#sbB" x="480" />
-                            <use href="#sbA" x="576" />
-                            <use href="#sbL" x="672" />
-                            <use href="#sbL" x="768" />
-                            <use href="#sbS" x="864" />
-                          </g>
-                        </mask>
-                      </defs>
-          
-                      <!-- slender planetary orbit sweeping around the wordmark -->
-                      <g class="logo-orbit" aria-hidden="true">
-                        <ellipse cx="470" cy="92" rx="452" ry="40" transform="rotate(-4 470 92)" />
-                        <circle class="logo-orbit-dot-glow" cx="26" cy="118" r="26" />
-                        <circle class="logo-orbit-dot" cx="26" cy="118" r="5.5" />
-                        <circle class="logo-orbit-moon" cx="914" cy="64" r="2.6" />
-                      </g>
-          
-                      <!-- deep extruded shadow layer -->
-                      <g class="logo-depth" transform="translate(0 23)">
-                        <use href="#sbS" x="0" />
-                        <use href="#sbP" x="96" />
-                        <use href="#sbA" x="192" />
-                        <use href="#sbC" x="288" />
-                        <use href="#sbE" x="384" />
-                        <use href="#sbB" x="480" />
-                        <use href="#sbA" x="576" />
-                        <use href="#sbL" x="672" />
-                        <use href="#sbL" x="768" />
-                        <use href="#sbS" x="864" />
-                      </g>
-          
-                      <!-- main neon-gradient lettering -->
-                      <g class="logo-glyphs" transform="translate(0 16)">
-                        <use href="#sbS" x="0" />
-                        <use href="#sbP" x="96" />
-                        <use href="#sbA" x="192" />
-                        <use href="#sbC" x="288" />
-                        <use href="#sbE" x="384" />
-                        <use href="#sbB" x="480" />
-                        <use href="#sbA" x="576" />
-                        <use href="#sbL" x="672" />
-                        <use href="#sbL" x="768" />
-                        <use href="#sbS" x="864" />
-                      </g>
-          
-                      <!-- little space details inside the P and B counters -->
-                      <g class="logo-details" transform="translate(0 16)" aria-hidden="true">
-                        <path d="M134 42 L137.5 52.5 L148 56 L137.5 59.5 L134 70 L130.5 59.5 L120 56 L130.5 52.5 Z" />
-                        <circle cx="518" cy="39" r="4.5" />
-                        <circle cx="518" cy="106" r="4.5" />
-                      </g>
-          
-                      <!-- animated light sheen travelling across the letters -->
-                      <g mask="url(#sbLogoMask)" aria-hidden="true">
-                        <g transform="skewX(-18)">
-                          <rect class="logo-sheen" x="-280" y="-40" width="180" height="270" fill="url(#sbSheen)" />
-                        </g>
-                      </g>
-                    </svg>
-        </h1>
-        <p class="title-sub"><span>YOUR ROOM</span> <b>·</b> <span>IS NOW THE ARENA</span></p>
-        <div class="title-stats" aria-label="Game features at a glance">
-          <span><b>32</b> planet types</span>
-          <span><b>156</b> weapons</span>
-          <span><b>3</b> ship classes</span>
-          <span><b>100%</b> procedural</span>
-        </div>
-      </div>
-
-      <p class="lede">
-        Step into a mixed-reality arcade where your real room becomes a living solar system. Blast planets to pieces, duel patrol spaceships, hunt drifting weapon crystals and unleash a 156-weapon arsenal — shotgun, a Super Shotgun that fires 4 shotgun shots for a single ammo, machine gun, Dual Lasers that fire two parallel laser bolts side by side with 100 ammo, a Quad Laser that fires four purple-white laser bolts in a square formation, a Sinewavenator whose projectiles weave in a sine wave and leave green circles, a Star Power that fires a giant glowing yellow, green or red sun that makes anything it hits explode instantly, a Fan that you hold and that blows planets, spaceships and other objects away as its blades spin faster, a Power Spray high-pressure water gun that washes planets clean of their stripes and spaceships clean of their rust, a Charlie the bulldog that chases after planets, barks at them and makes them shake with fear and run away, a Dumpling that turns every planet and spaceship into a dumpling and fires bouncing dumplings that knock planets around like basketballs, a Nuke that sets off a full nuclear mushroom cloud with a blinding flash, fireball, rising stem and rolling cap, homing missiles, a Triple Missile volley that launches three homing missiles in a tight circle formation, flamethrower, bouncing banana, streaking comet, bursting watermelon, chain-reaction sticky bomb, bouncy basketball, purple paint airbrush, gravity-well imploder, spore-spreading mushroom, chain-lightning bolt, harmless fart clouds, shattering beer bottle, three-bite protein bar that bathes the room in a blue filter, Cupid's love arrow that sends planets drifting together under floating hearts, a painted wooden boomerang that spins out in a wide loop and comes right back to you, a flood that fills the bottom half of the room with glossy ocean waves, swimming fish and dolphins, a slow 20-second snowfall and a 20-second rain shower, a 20-second Kitty makeover that turns every planet into a differently colored metallic anime cat-head world, a Roodooken electric fireball with a white core and electric-blue aura that knocks planets back on every hit and explodes them after 3 hits, a Scorpion-style Come Over Here spear-chain that reels planets and spaceships in to explode at your feet, an autumn Wind that blows leaves across the room from one direction for 20 seconds, a Rift that tears a jagged black-and-purple hole in space and swallows planets and spaceships into its shrinking void, a Spin that spins a planet or spaceship faster and faster until it flattens into a disc and pops into particles, a Dance that drops a synth drum and bass beat and gets every planet bouncing to it, an Ascension where light beams from the sky make every planet float up and vanish above the ceiling, a Sakura that grows a big cherry blossom tree with pink petals slowly drifting down, a 20-second Disco makeover that turns every planet into a spinning mirror-ball disco ball while coloured light cones sweep the room to a disco groove, a Glitch dart that turns a planet 90 degrees on a random axis and corrupts it with a glitching video filter, a Mister Freeze icy beam that freezes a planet or spaceship in place, grows icicles downward from its middle to its base and then shatters it into ice shards, a Buzz Swarm whose flock of bees flies to the target planet or spaceship, stings it until it turns lime green and explodes, a Roboto robot that enters from your left or right side, rockets to the target planet and punches it so it explodes, a Cube World makeover that morphs planets into cubes, an Abundance shower of gold coins with environment-map reflections that rain from the sky for 5 seconds, bounce off planets and pile up on the floor, an Ooo the colors filter that washes the whole view in a 10-second animated rainbow hue cycle, a Slow Motion field that makes time 10x slower for 20 seconds, and the one-burst Annihilator — while depth sensing hides everything behind your real walls, furniture and hands.
-      </p>
-
-      <div class="features">
-        <div class="feature">
-          <div class="feature-top"><span class="feature-num">01</span><span class="feature-tag">MIXED REALITY</span></div>
-          <div class="feature-icon" aria-hidden="true">
-            <svg viewBox="0 0 32 32"><rect x="5" y="5" width="22" height="22" rx="3" /><path d="M5 12 V8 H9 M23 5 H27 V9 M27 23 V27 H23 M9 27 H5 V23" /><circle cx="16" cy="16" r="4.2" class="fill-soft" /><path d="M16 9 V12 M16 20 V23 M9 16 H12 M20 16 H23" /></svg>
-          </div>
-          <div>
-            <h3>Real-room WebXR</h3>
-            <p>Depth sensing hides every planet, ship, star and fireball behind your real walls, furniture and hands.</p>
-          </div>
-        </div>
-        <div class="feature">
-          <div class="feature-top"><span class="feature-num">02</span><span class="feature-tag">WORLDS</span></div>
-          <div class="feature-icon" aria-hidden="true">
-            <svg viewBox="0 0 32 32"><circle cx="16" cy="16" r="7.2" /><ellipse cx="16" cy="16" rx="14" ry="4.6" transform="rotate(-22 16 16)" /><circle cx="25.5" cy="9.5" r="1.4" class="fill" /></svg>
-          </div>
-          <div>
-            <h3>32 living worlds</h3>
-            <p>Organic planets, from ice moons to ringed gas giants, shatter into glowing Voronoi chunks with real physics.</p>
-          </div>
-        </div>
-        <div class="feature">
-          <div class="feature-top"><span class="feature-num">03</span><span class="feature-tag">ARSENAL</span></div>
-          <div class="feature-icon" aria-hidden="true">
-            <svg viewBox="0 0 32 32"><path d="M16 3 L26 11 L21 27 H11 L6 11 Z M16 3 V27 M6 11 H26" /><path d="M11 27 L9 31 M21 27 L23 31" class="fill-soft" /></svg>
-          </div>
-          <div>
-            <h3>156-weapon arsenal</h3>
-            <p>Hunt crystals for 155 powerups — shotgun, a Super Shotgun that fires 4 shotgun shots for a single ammo, a 100-ammo Dual Lasers that fires two parallel laser bolts side by side, a Quad Laser that fires four purple-white laser bolts in a square formation, a Sinewavenator whose projectiles weave in a sine wave and leave green circles, a Star Power that fires a giant glowing yellow, green or red sun that makes anything it hits explode instantly, a Fan that you hold and that blows planets, spaceships and other objects away as its blades spin faster, a Power Spray high-pressure water gun that washes planets clean of their stripes and spaceships clean of their rust, a Charlie the bulldog that chases after planets, barks at them and makes them shake with fear and run away, a Dumpling that turns every planet and spaceship into a dumpling and fires bouncing dumplings that knock planets around like basketballs, a Nuke that sets off a full nuclear mushroom cloud with a blinding flash, fireball, rising stem and rolling cap, flamethrower, sticky-bomb chains, mushroom colonies, chain lightning, green fart clouds, shattering beer bottles, a three-bite protein bar with a 10-second blue filter, Cupid's love arrow, a returning painted boomerang, a room-filling flood with swimming fish and dolphins, 20-second snowfall and rain showers, a 20-second metallic anime-cat Kitty makeover, a planet-shoving Roodooken fireball that explodes a planet after 3 hits, a Come Over Here spear-chain, autumn Wind leaves, a space-swallowing Rift, a space-flattening Spin, a beat-dropping Dance, a sky-beam Ascension, a petal-drifting Sakura, a 20-second mirror-ball Disco, a triple-missile volley, a glitch-filter Glitch, a Mister Freeze ray that freezes a target in place under growing icicles and shatters it into ice shards, a Buzz Swarm of bees that stings a target lime green and explodes, a Roboto mecha that enters from your side and punches a target planet so it explodes, a Cube World makeover where planets morph into cubes, an Abundance gold-coin shower that piles up on the floor and bounces off planets, an Ooo the colors 10-second rainbow hue filter, a Slow Motion field that slows time 10x for 20 seconds, imploder, Annihilator and more — plus 104 brand-new weapons: Echo Blaster, Bubble Shotgun, Dragonbreath Shotgun, Gumball Machine Gun, Helix Lasers, Moon Power, Vacuum, Frostthrower, Magnet Bomb, Bowling Ball, Gravity Flip, Wormhole, Kaiju, Donut World, Vaporwave, Fast Forward, Big Bang, Noodles the Goose, Sushi, Volcano, Pepper Shotgun, Torpedoes, Ball Lightning, Trampoline Floor, Snow Globe, Samurai, Origami World, Comic Panel, Pause Button, Slot Machine, Purrcy the Cat, Pizza Party, Meteor Strike and dozens more.</p>
-            <details class="ext-arsenal">
-              <summary>Show all 104 new weapons</summary>
-              <ul><li>Echo Blaster</li><li>Bubble Shotgun</li><li>Dragonbreath Shotgun</li><li>Gumball Machine Gun</li><li>Helix Lasers</li><li>Orbit Lasers</li><li>Zigzag Zapper</li><li>Moon Power</li><li>Vacuum</li><li>Frost Spray</li><li>Boomerang Missiles</li><li>Carousel Missiles</li><li>Frostthrower</li><li>Hot Potato</li><li>Asteroid</li><li>Coconut</li><li>Magnet Bomb</li><li>Bowling Ball</li><li>Sticker Gun</li><li>Gravity Flip</li><li>Cactus</li><li>Static Cling</li><li>Sneeze Cloud</li><li>Champagne</li><li>Ice Cream Bar</li><li>Heartbreaker</li><li>Frisbee</li><li>Cloud Nine</li><li>Hailstorm</li><li>Frog Rain</li><li>Puppy</li><li>Rising Dragon</li><li>Yo-Yo</li><li>Bubble Breeze</li><li>Wormhole</li><li>Wobble Top</li><li>Conga Line</li><li>Descent</li><li>Maple Tree</li><li>Karaoke</li><li>Pixelate</li><li>Mister Jelly</li><li>Butterfly Swarm</li><li>Kaiju</li><li>Donut World</li><li>Gumball Shower</li><li>Vaporwave</li><li>Fast Forward</li><li>Big Bang</li><li>Noodles the Goose</li><li>Sushi</li><li>Volcano</li><li>Ricochet Blaster</li><li>Pepper Shotgun</li><li>Porcupine Shotgun</li><li>Sewing Machine Gun</li><li>Chopstick Lasers</li><li>Net Lasers</li><li>Coilspring</li><li>Pulsar Power</li><li>Bellows</li><li>Soap Spray</li><li>Torpedoes</li><li>Dartboard Darts</li><li>Marshmallow Melter</li><li>Slippery Eel</li><li>Meteor Cluster</li><li>Pumpkin</li><li>Bubblegum Bomb</li><li>Beach Ball</li><li>Tattoo Gun</li><li>Repulsor</li><li>Coral Reef</li><li>Ball Lightning</li><li>Burp</li><li>Fizzy Soda</li><li>Energy Gel</li><li>Matchmaker Arrow</li><li>Chakram</li><li>Trampoline Floor</li><li>Snow Globe</li><li>Candy Rain</li><li>Dino Worlds</li><li>Meteor Fist</li><li>Lasso</li><li>Kite Storm</li><li>Kaleidoscope</li><li>Tornado Tot</li><li>Breakdance Battle</li><li>Bungee Jump</li><li>Willow Tree</li><li>Planet Talent Show</li><li>Low Poly</li><li>Mister Bubbles</li><li>Firefly Lanterns</li><li>Samurai</li><li>Origami World</li><li>Lucky Cat Shower</li><li>Comic Panel</li><li>Pause Button</li><li>Slot Machine</li><li>Purrcy the Cat</li><li>Pizza Party</li><li>Meteor Strike</li></ul>
-            </details>
-          </div>
-        </div>
-        <div class="feature">
-          <div class="feature-top"><span class="feature-num">04</span><span class="feature-tag">DOGFIGHT</span></div>
-          <div class="feature-icon" aria-hidden="true">
-            <svg viewBox="0 0 32 32"><path d="M16 3 L28 25 L16 20 L4 25 Z M16 11 V20" /><circle cx="16" cy="29" r="1.2" class="fill" /></svg>
-          </div>
-          <div>
-            <h3>Patrol spaceships</h3>
-            <p>Dart, Bulwark and Orbiter ships cross your room and burst into tumbling blocky hull debris.</p>
-          </div>
-        </div>
-        <div class="feature">
-          <div class="feature-top"><span class="feature-num">05</span><span class="feature-tag">CHAIN REACTION</span></div>
-          <div class="feature-icon" aria-hidden="true">
-            <svg viewBox="0 0 32 32"><path d="M16 3 L19 12 L28 16 L19 19 L16 29 L13 19 L4 16 L13 12 Z" /><path d="M26 4 L27 7 L30 8 L27 9 L26 12 L25 9 L22 8 L25 7 Z" class="fill" /><circle cx="6" cy="26" r="1.4" class="fill" /></svg>
-          </div>
-          <div>
-            <h3>Physics playground</h3>
-            <p>Flame fuses, basketball knockback, homing spirals, sticky-bomb chain reactions, black-hole implosions and an Annihilator shockwave.</p>
-          </div>
-        </div>
-        <div class="feature">
-          <div class="feature-top"><span class="feature-num">06</span><span class="feature-tag">ATMOSPHERE</span></div>
-          <div class="feature-icon" aria-hidden="true">
-            <svg viewBox="0 0 32 32"><path d="M4 22 C10 12 18 7 28 6 C24 14 17 20 9 22 Z" /><path d="M4 22 L1 27 M9 22 L7 27 M14 19 L13 25" /><circle cx="25" cy="24" r="1.3" class="fill" /><circle cx="18" cy="27" r="1.1" class="fill" /></svg>
-          </div>
-          <div>
-            <h3>Living ambience</h3>
-            <p>Drifting stars, ambient comets, evolving generative music and voiced weapon callouts — in a headset.</p>
-          </div>
-        </div>
-      </div>
-    </main>
-
-    <footer class="landing-footer">
-      <span><b>Aim</b> controller · head gaze</span>
-      <span><b>Fire</b> trigger · tap · pinch</span>
-      <span><b>Cycle weapon</b> gamepad A · touchpad</span>
-      <span><b>Exit</b> headset menu or Exit button</span>
-      <span class="footer-note">Best on Meta Quest 3 / 3S · <a class="footer-link" href="privacy.html">Privacy policy</a></span>
-    </footer>
   </section>
 
   <!-- HUD rendered inside the headset via the WebXR DOM Overlay feature -->
@@ -305,7 +79,6 @@
     <div class="dhud-hint">WASD move · Click to lock mouse &amp; aim · Click / hold to fire · Right-click / Pad A: next weapon · M mute</div>
   </div>
 
-  <script type="module" src="./src/landing.js"></script>
   <script type="module" src="./src/main.js"></script>
 </body>
 </html>

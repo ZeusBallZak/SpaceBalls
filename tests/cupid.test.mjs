@@ -625,8 +625,6 @@ test('scene renders Cupid arrows + heart billboards; main passes both in both vi
   assert.ok(audio.includes('cupid()') && audio.includes('cupidLove()') && audio.includes("cupid: 'audio/voice/cupid.wav'"));
   const shaderCheck = read('tests/shader-check.html');
   assert.ok(shaderCheck.includes('ARROW_VS') && shaderCheck.includes('HEART_VS') && shaderCheck.includes("check('cupid-arrow'") && shaderCheck.includes("check('love-heart'"));
-  const html = read('index.html');
-  assert.ok(/Cupid/.test(html) && /floating hearts/.test(html) && /156<\/b> weapons/.test(html) && /156-weapon arsenal/.test(html), 'landing page mentions Cupid + 156 weapons');
   const readme = read('README.md');
   assert.ok(readme.includes('Cupid'), 'README documents Cupid');
   assert.ok(read('package.json').includes('node tests/cupid.test.mjs'), 'test script runs the Cupid tests');

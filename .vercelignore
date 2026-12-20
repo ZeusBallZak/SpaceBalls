@@ -15,3 +15,5 @@ README.md
 _site
 *.keystore
 *.jks
+# source icon artwork (only the three generated icon PNGs are published)
+icons/Designer.png

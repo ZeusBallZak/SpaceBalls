@@ -612,10 +612,6 @@ test('scene renders Roodooken core + aura with the fireball shader; main passes 
   assert.ok(audio.includes('roodooken()') && audio.includes('roodookenHit()') && audio.includes("roodooken: 'audio/voice/roodooken.wav'"));
   const shaderCheck = read('tests/shader-check.html');
   assert.ok(shaderCheck.includes('ROODOUKEN_VS') && shaderCheck.includes('ROODOUKEN_FS') && shaderCheck.includes("check('roodooken-fireball'"));
-  const html = read('index.html');
-  assert.ok(/156<\/b> weapons/.test(html) && /156-weapon arsenal/.test(html), 'landing page shows 156 weapons');
-  assert.ok(/Roodooken electric fireball/.test(html) && /knocks planets back on every hit and explodes them after 3 hits/.test(html), 'landing copy describes the Roodooken push + 3-hit explosion');
-  assert.ok(/planet-shoving Roodooken fireball that explodes a planet after 3 hits/.test(html), 'feature card mentions Roodooken push + 3-hit explosion');
   const readme = read('README.md');
   assert.ok(readme.includes('**Roodooken**') && readme.includes('ROODOUKEN_DAMAGE = 1') && readme.includes('ROODOUKEN_HITS_TO_EXPLODE = 3') && readme.includes('50 cm') && readme.includes('three hits explode'), 'README documents the 50 cm push + 3-hit explosion');
   assert.ok(read('package.json').includes('node tests/roodooken.test.mjs'), 'test script runs the Roodooken tests');

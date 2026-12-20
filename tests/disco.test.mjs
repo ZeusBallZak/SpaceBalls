@@ -725,10 +725,6 @@ test('scene renders disco-ball planets (sphere VAO + env map, no real reflection
   assert.ok(audio.includes('disco(seconds = DISCO_LOOP_SECONDS) {') && audio.includes("disco: 'audio/voice/disco.wav'") && audio.includes("from './disco.js'"), 'audio synth (duration-limited final pass) + voice line');
   const shaderCheck = read('tests/shader-check.html');
   assert.ok(shaderCheck.includes('DISCO_VS') && shaderCheck.includes('DISCO_FS') && shaderCheck.includes('DISCO_BEAM_VS') && shaderCheck.includes('DISCO_BEAM_FS') && shaderCheck.includes("check('disco-planet'") && shaderCheck.includes("check('disco-beam'"), 'shader-check covers disco-planet + disco-beam');
-  const html = read('index.html');
-  assert.ok(/156<\/b> weapons/.test(html) && /156-weapon arsenal/.test(html), 'landing page shows 156 weapons');
-  assert.ok(html.includes('a 20-second Disco makeover that turns every planet into a spinning mirror-ball disco ball while coloured light cones sweep the room to a disco groove'), 'landing copy describes the 20-second Disco');
-  assert.ok(html.includes('a 20-second mirror-ball Disco'), 'feature card mentions the 20-second Disco');
   const readme = read('README.md');
   assert.ok(readme.includes('**Disco**') && readme.includes('DISCO_DURATION = 20.0') && readme.includes('DISCO_FADE_OUT = 1.0') && readme.includes('DISCO_VS') && readme.includes('mirror-ball') && readme.includes('DISCO_BEAM') && readme.includes('disco groove') && readme.includes('20-second'), 'README documents the 20 s Disco');
   assert.ok(read('package.json').includes('node tests/disco.test.mjs'), 'test script runs the Disco tests');

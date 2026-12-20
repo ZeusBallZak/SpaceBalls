@@ -309,8 +309,6 @@ test('comet weapon wiring: same comet model (halo + trail ribbon), audio, scene 
   assert.ok(sceneSrc.includes('// soft comet halo in the comet colour'), 'scene draws the shared comet head halo');
   const audioSrc = fs.readFileSync(path.join(root, 'src', 'audio.js'), 'utf8');
   assert.ok(audioSrc.includes('comet() {'), 'AudioFx has a synthesized comet launch sound');
-  const html = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
-  assert.ok(html.includes('streaking comet'), 'landing page mentions the comet');
 });
 
 console.log(`\n${passed} comet weapon tests passed.`);

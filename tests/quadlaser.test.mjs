@@ -507,14 +507,6 @@ test('wiring: weapon/powerup/voice registration, purple-white laser beam layers,
   const loader = read('tests/loader.test.mjs');
   assert.ok(loader.includes('171 pre-calculated') && loader.includes('files.length, 171') && loader.includes('voiceBuffers.size, 156'), 'loader counts updated to 171 assets / 156 voice lines');
 
-  const html = read('index.html');
-  assert.ok(/156<\/b> weapons/.test(html) && /156-weapon arsenal/.test(html), 'landing page shows 156 weapons');
-  assert.ok(html.includes('Hunt crystals for 155 powerups'), 'landing page shows 45 powerups');
-  assert.ok(html.includes('a Quad Laser that fires four purple-white laser bolts in a square formation'), 'landing copy describes Quad Laser');
-  assert.ok(html.includes('Dual Lasers that fire two parallel laser bolts side by side with 100 ammo'), 'landing lede still describes Dual Lasers');
-  const landing = html.slice(html.indexOf('id="landing"'), html.indexOf('id="xr-overlay"'));
-  assert.ok(!/\bcm\b|centimet/i.test(landing), 'no cm / centimetre text on the landing page');
-
   const readme = read('README.md');
   assert.ok(readme.includes('**Quad Laser**') && readme.includes('QUAD_LASER_SPACING = 0.15') && readme.includes('15 cm × 15 cm') && readme.includes('100 ammo') && readme.includes('purple-white'), 'README documents Quad Laser + 15 cm × 15 cm square + 100 ammo + purple-white bolts');
   assert.ok(/156 weapons/.test(readme) && /155 crystals|155 crystal/.test(readme) && /1\/155/.test(readme), 'README counts updated');

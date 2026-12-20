@@ -498,8 +498,6 @@ test('banana weapon + mesh + audio wiring in game, projectiles, geometry, scene,
   assert.equal(mainSrc.split('bananas: game.projectiles.bananas').length - 1, 2, 'both views receive the banana projectiles');
   const audioSrc = fs.readFileSync(path.join(root, 'src', 'audio.js'), 'utf8');
   assert.ok(audioSrc.includes('boing(bounce = 1) {') && audioSrc.includes('banana() {'), 'AudioFx has synthesized boing and banana throw sounds');
-  const html = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
-  assert.ok(html.includes('bouncing banana'), 'landing page mentions the banana');
 });
 
 console.log(`\n${passed} banana tests passed.`);

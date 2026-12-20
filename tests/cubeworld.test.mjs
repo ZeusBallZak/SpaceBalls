@@ -434,12 +434,6 @@ test('wiring: scene renders cubed planets with uCubeMorph (Cube World beats othe
   const shaders = read('src/shaders.js');
   assert.ok(shaders.includes('uniform float uCubeMorph;') && shaders.includes('vec3 cubePos = spherePos / max(cm, 1e-5) * 0.84;'), 'PLANET_VS cube morph');
 
-  const html = read('index.html');
-  assert.ok(/156<\/b> weapons/.test(html) && /156-weapon arsenal/.test(html), 'landing page shows 156 weapons');
-  assert.ok(html.includes('Hunt crystals for 155 powerups'), 'landing page shows 41 powerups');
-  assert.ok(html.includes('a Cube World makeover that morphs planets into cubes'), 'landing copy describes Cube World');
-  assert.ok(html.includes('a Cube World makeover where planets morph into cubes'), 'feature card mentions Cube World');
-
   const readme = read('README.md');
   assert.ok(readme.includes('**Cube World**') && readme.includes('CUBE_COLOR') && readme.includes('CUBE_MORPH_TIME') && readme.includes('CUBE_MORPH_STAGGER') && readme.includes('CUBE_WORLD_MAX_PLANETS = 4') && readme.includes('uCubeMorph') && readme.includes('cubeMorphAt'), 'README documents Cube World (incl. 4-planet cap)');
   assert.ok(read('package.json').includes('node tests/cubeworld.test.mjs'), 'test script runs the Cube World tests');

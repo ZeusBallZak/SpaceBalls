@@ -643,10 +643,6 @@ test('scene renders glitch-filter planets + glitch darts and rotates planets (pl
   assert.ok(audio.includes('glitch() {') && audio.includes('glitchHit() {') && audio.includes("glitch: 'audio/voice/glitch.wav'"), 'audio synths + voice line');
   const shaderCheck = read('tests/shader-check.html');
   assert.ok(shaderCheck.includes('GLITCH_VS') && shaderCheck.includes('GLITCH_FS') && shaderCheck.includes('GLITCH_BOLT_VS') && shaderCheck.includes('GLITCH_BOLT_FS') && shaderCheck.includes("check('glitch-planet'") && shaderCheck.includes("check('glitch-bolt'"), 'shader-check covers glitch-planet + glitch-bolt');
-  const html = read('index.html');
-  assert.ok(/156<\/b> weapons/.test(html) && /156-weapon arsenal/.test(html), 'landing page shows 156 weapons');
-  assert.ok(html.includes('a Glitch dart that turns a planet 90 degrees on a random axis and corrupts it with a glitching video filter'), 'landing copy describes Glitch');
-  assert.ok(html.includes('a glitch-filter Glitch'), 'feature card mentions Glitch');
   const readme = read('README.md');
   assert.ok(readme.includes('**Glitch**') && readme.includes('GLITCH_VS') && readme.includes('90 degrees') && readme.includes('video filter'), 'README documents Glitch');
   assert.ok(read('package.json').includes('node tests/glitch.test.mjs'), 'test script runs the Glitch tests');

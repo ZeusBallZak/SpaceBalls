@@ -470,10 +470,6 @@ test('scene renders autumn leaf billboards; main passes wind in both views; land
   assert.ok(audio.includes('wind()') && audio.includes("wind: 'audio/voice/wind.wav'"));
   const shaderCheck = read('tests/shader-check.html');
   assert.ok(shaderCheck.includes('LEAF_VS') && shaderCheck.includes('LEAF_FS') && shaderCheck.includes("check('autumn-leaf'"));
-  const html = read('index.html');
-  assert.ok(/156<\/b> weapons/.test(html) && /156-weapon arsenal/.test(html), 'landing page shows 156 weapons');
-  assert.ok(/autumn Wind that blows leaves across the room from one direction for 20 seconds/.test(html), 'landing copy describes Wind');
-  assert.ok(/autumn Wind leaves/.test(html), 'feature card mentions autumn Wind leaves');
   const readme = read('README.md');
   assert.ok(readme.includes('**Wind**') && readme.includes('WIND_LEAF_COLORS') && readme.includes('autumn leaves'), 'README documents Wind');
   assert.ok(read('package.json').includes('node tests/wind.test.mjs'), 'test script runs the Wind tests');

@@ -1091,12 +1091,16 @@ cd "C:\Users\Edward David\source\SpaceBalls"
 npm start
 ```
 
-> **Direct mixed-reality launch:** the intro/landing page and the Desktop Preview mode are **disabled**
-> (Meta Horizon Store requirement for immersive apps). Opening the page requests an `immersive-ar`
-> session right after load — no landing-page tap — and runs straight in mixed reality. On a browser
-> without `immersive-ar` (e.g. this PC) the compact **launch gate** (`#launch-gate`) explains that a
-> Meta Quest 3 / 3S in Meta Quest Browser is required; it also shows offline notices, session-start
-> errors and a retry button after the session ends.
+> **Direct mixed-reality launch (no landing page, no desktop preview):** the marketing intro page and
+> its backdrop script were **removed** ? `#launch-gate` is the only 2D screen. In a store-installed
+> WebXR PWA (`window.getDigitalGoodsService` exposed + `immersive-ar` supported) SpaceBalls requests
+> the `immersive-ar` session right after page load and runs straight in mixed reality, as required
+> for immersive apps on the Meta Horizon Store (the app-icon tap counts as user activation). In a
+> regular browser tab on a headset the gate offers **Enter Mixed Reality** (the tap supplies user
+> activation); on a browser without `immersive-ar` it explains that Meta Quest 3 / 3S in Meta Quest
+> Browser is required. The gate also shows offline notices, session-start errors and a retry button
+> after the session ends. Desktop preview is disabled (`DESKTOP_PREVIEW_ENABLED = false`). See
+> [`STORE_RELEASE.md`](STORE_RELEASE.md) for the release checklist.
 
 `npm start` launches **two** listeners and prints the addresses to use:
 
@@ -1125,8 +1129,9 @@ OpenSSL, mkcert or npm package required (Node 18+ built-in crypto). See
 | `npm run start:http` | HTTP only (same as `node server.js --no-https`) |
 | `npm run start:https` | HTTPS only (`node server.js --https-only`) |
 | `npm run certs` | (Re)generate `./certs` now (`node src/cert-gen.js --force` to force) |
-| `npm run icons` | (Re)generate the procedural PWA/store icons in `./icons` (`scripts/generate-icons.mjs`) |
-| `npm test` | Logic, certificate and server integration tests (includes `tests/pwa.test.mjs`) |
+| `npm run icons` | Fallback procedural icon generator (`scripts/generate-icons.mjs`). The shipped icons are the designer artwork (`icons/Designer.png` ? 192/512/512 maskable); the script skips existing icons unless run with `--force` |
+| `npm test` | Logic, certificate and server integration tests (includes `tests/launch-gate.test.mjs`, `tests/pwa.test.mjs`, `tests/store-release.test.mjs`). In PowerShell use `npm.cmd test` if script execution is disabled |
+| `npm run store:check -- https://<domain> <packageName> "<sha256>"` | Preflight-check the deployed site (`scripts/store-release-check.mjs`): HTTPS, launch gate / no landing page, manifest + icons, `sw.js`, `privacy.html`, `/.well-known/assetlinks.json`, no leaked dev/signing files |
 
 Environment variables: `PORT` (HTTP, default `8080`), `HTTPS_PORT` (default `8443`),
 `HOST`, `HTTP=0`, `HTTPS=0`, `CERT_DIR`.
@@ -1271,61 +1276,71 @@ Developer Dashboard. The repository-side pieces are already in place:
 
 | File | Purpose |
 | --- | --- |
-| `manifest.webmanifest` | Installable PWA manifest: `name`/`short_name` SpaceBalls, relative `id`/`scope`/`start_url` (`./`) so it works at a domain root and on project subpaths, `display: standalone`, deep-space `#05030f` theme/background, and `icons`: `icons/icon-192.png`, `icons/icon-512.png` (`any`) and `icons/icon-512-maskable.png` (`maskable`). |
-| `#launch-gate` (`index.html` + `style.css`) | Compact branded launch/fallback screen (icon, SPACEBALLS title, Meta Quest 3 / 3S tagline, status line, error box, **Enter Mixed Reality** retry button, note). Shown only while starting, when mixed reality cannot start (unsupported browser/headset, offline, permission/session error) or after the player exits a session. The marketing intro screen (`#landing`) is **disabled**: hidden at load (`class="landing hidden" hidden aria-hidden="true"`), never un-hidden by `main.js`, and its backdrop animation stays paused; its markup is kept only as hidden reference copy. The **Desktop Preview** button and **Leave preview** button are removed. |
-| `icons/*.png` | Procedural 24-bit RGB PNGs drawn by `scripts/generate-icons.mjs` (`npm run icons`): a banded cyan/teal/violet gas giant with a cyan→violet→gold ring, a small magenta moon, a hash-based star field + nebula and a white aiming reticle (ring + four tick bars + glow) on deep-space indigo. 3–4× supersampled; the maskable variant zooms the foreground to 0.78× so all art sits inside the 80 % safe circle while the background bleeds to the edges. The 512 px icon also serves as the 512×512 store listing icon. |
-| `sw.js` | Service worker: precaches the app shell (HTML/CSS/manifest/privacy/icons + every `src/*.js`, 85 entries) in `spaceballs-v2.1.0-1`, purges older `spaceballs-*` caches on activate, `skipWaiting()` + `clients.claim()`. Navigations and shell files are **network-first** (so a deploy is picked up immediately) with a cached index.html fallback offline; `audio/**` is **stale-while-revalidate** (instant from cache once heard, refreshed in the background). `/api/`, `/tests/`, `/.well-known/` and `sw.js` itself are never intercepted. **Bump `CACHE_VERSION` on every deploy.** Registered best-effort on load from `src/main.js`. |
-| `privacy.html` | Store-ready privacy policy page linked from the landing footer: no accounts/ads/analytics, no personal data collected, passthrough camera/depth data processed on-device and never recorded or transmitted, on-device cache explanation, hosting logs, data deletion requests (public GitHub issue tracker), children, changes and contact sections. |
-| `src/main.js` | **Direct mixed-reality launch (intro screen + desktop preview disabled)**: on load the startup routine shows the compact `#launch-gate` ("Starting mixed reality…"), checks `window.isSecureContext`, `navigator.xr` and `isImmersiveARSupported()`, and when `immersive-ar` is available calls `launchIntoMR()` → `enterXR()` immediately (no landing-page tap; in the store PWA the app-icon tap counts as the user activation). There is no `?pwa=1` / Digital Goods gating — every launch goes straight into MR. If MR is unsupported the gate explains that Meta Quest 3 / 3S in Meta Quest Browser is required (button disabled). On success the gate hides and the in-headset DOM overlay HUD + loading ring take over; on failure or after the session ends (`handleXREnd`) the gate reappears with the retry button enabled. **Desktop preview disabled**: `const DESKTOP_PREVIEW_ENABLED = false;` + early return in `startDesktop()`, preview buttons removed, no `?preview=1` / autostart entry and no preview listeners; the desktop preview code stays dormant below the flag for local development. **Offline notice** ("SpaceBalls needs an internet connection to load…") when `navigator.onLine` is false; an offline launch waits on the gate and starts automatically on the `online` event. **Friendly error copy** ("SpaceBalls could not start the mixed-reality session. Make sure mixed reality is available on your headset, then try again.") with error detail + `adb reverse` dev hint only on `localhost`/`127.0.0.1`. **Hidden-session pause**: `XRSessionController` forwards `visibilitychange`; while Horizon OS hides the session (Meta button / system menu) the frame loop skips the simulation, input is ignored, music stops and the AudioContext is suspended; on visible again the audio context and ambient music resume with a fresh dt. |
+| `manifest.webmanifest` | Installable PWA manifest: `name`/`short_name` SpaceBalls, relative `id`/`scope`/`start_url` (`./`) so it works at a domain root and on project subpaths, `display: standalone`, `orientation: landscape`, deep-space `#05030f` theme/background, `icons`: `icons/icon-192.png`, `icons/icon-512.png` (`any`) and `icons/icon-512-maskable.png` (`maskable`). |
+| `index.html` + `style.css` | Minimal mixed-reality shell: the compact **`#launch-gate`** (the only 2D screen: icon, SPACEBALLS title, `Mixed Reality ? Meta Quest 3 / 3S`, status line, error box, **Enter Mixed Reality** retry button, privacy-policy link), the in-headset DOM-overlay HUD (`#xr-overlay`) and the hidden dormant desktop HUD. **All landing/intro page markup, styles and `src/landing.js` were removed**; the Desktop Preview / Leave preview buttons are gone. |
+| `icons/icon-*.png` | Published icons (192, 512 `any`, 512 `maskable`) rendered from the designer artwork `icons/Designer.png` (1254?1254, full-bleed, fully opaque RGBA PNGs; `Designer.png` stays in the repo as source art but is excluded from deployment). The 512 px icon also serves as the 512?512 store listing icon. `scripts/generate-icons.mjs` (`npm run icons`) is only a procedural fallback and refuses to overwrite existing icons unless `--force` is passed. |
+| `sw.js` | Service worker (`spaceballs-v2.1.0-3`): precaches the app shell (HTML/CSS/manifest/privacy/icons + every `src/*.js`; no landing.js), purges older `spaceballs-*` caches on activate, `skipWaiting()` + `clients.claim()`. Navigations and shell files are **network-first** (a deploy is picked up immediately) with a cached `index.html` fallback offline; `audio/**` is **stale-while-revalidate**; `/api/`, `/tests/`, `/.well-known/` and `sw.js` are never intercepted. **Bump `CACHE_VERSION` on every deploy.** Registered best-effort on load from `src/main.js`. |
+| `privacy.html` | Store-ready privacy policy linked from the launch gate: no accounts/ads/analytics, no personal data collected, passthrough camera/depth data processed on-device and never recorded or transmitted, on-device cache explanation, hosting logs, data deletion requests (public GitHub issue tracker), children, changes and contact sections. |
+| `src/main.js` | App modes `gate` / `xr` / `desktop` (dormant). **Store-installed WebXR PWA auto-launch** (Meta WebXR PWA guide): on load it shows the gate ("Starting mixed reality?"), checks `window.isSecureContext`, `navigator.xr`, `isImmersiveARSupported()` and `isStoreInstalledPwa()` (`typeof window.getDigitalGoodsService === 'function'`); when the Digital Goods service and `immersive-ar` are both present it calls `launchIntoMR()` ? `enterXR()` immediately, no tap (app-icon tap = user activation). In a regular browser tab with `immersive-ar` the gate shows *"Ready for mixed reality. Tap Enter Mixed Reality to start."* with the button enabled (tap = user activation); without XR it explains that Meta Quest 3 / 3S in Meta Quest Browser is required. On success the gate hides for the in-headset HUD + loading ring; on failure or after session end (`handleXREnd`) the gate returns with retry enabled. **Desktop preview disabled**: `const DESKTOP_PREVIEW_ENABLED = false;` + early return in `startDesktop()`, no preview buttons/listeners, no `?preview=1` / autostart entry. **Offline notice** when `navigator.onLine` is false; an offline launch waits on the gate and starts automatically on `online`. **Friendly error copy** ("SpaceBalls could not start the mixed-reality session. Make sure mixed reality is available on your headset, then try again.") with error detail + `adb reverse` dev hint only on `localhost`/`127.0.0.1`. **Hidden-session pause**: `XRSessionController` forwards `visibilitychange`; while Horizon OS hides the session the frame loop skips the simulation, input is ignored, music stops and the AudioContext is suspended; on visible again audio + ambient music resume with a fresh dt. |
 | `src/xr.js` | `XRSessionController` takes an `onVisibility` callback, registers `visibilitychange` on the session (removed on `end`) and reports `session.visibilityState`. |
-| `.vercelignore`, `vercel.json` | Vercel serves only the static game (dev server, tests, certs, scripts, docs, git metadata ignored); headers mark `sw.js` as `no-cache` (`Service-Worker-Allowed: /`), `manifest.webmanifest` as `application/manifest+json`, and pre-configure `/.well-known/assetlinks.json`. |
-| `.github/workflows/pages.yml` | Optional GitHub Pages workflow that stages only the static game (`index.html`, `style.css`, `privacy.html`, `manifest.webmanifest`, `sw.js`, `src/`, `audio/`, `icons/`, plus `.well-known/` and `CNAME` when present) and deploys it. Enable under **Settings → Pages → Source: GitHub Actions**. |
-| `tests/pwa.test.mjs` | 10 tests: manifest + PNG icon validation, `sw.js` static checks and a VM run against mock Cache Storage (precache, old-cache purge, bypass list, network-first shell, offline navigation fallback, SWR audio, offline error), PWA launch/offline/pause/resume wiring, Meta-only copy, privacy page and deployment files. |
-
-**User-facing copy cleanup**: the landing footer now says "Best on Meta Quest 3 / 3S · Privacy policy";
-the "Pico 4 Ultra" and "other depth-sensing immersive-ar devices" references were removed so the
-in-app experience and store assets mention Meta Quest hardware only.
+| `STORE_RELEASE.md` | Complete Meta Horizon Store release guide: deploy, preflight, organisation/app setup, keystore, Bubblewrap interactive + scripted `twa-manifest.json` (`horizonOSAppMode: "immersive"`), Gradle/manifest checks (`targetSdk 34`, `minSdk` 29?34), Digital Asset Links, sideload test, `ovr-platform-util upload-quest-build` (`--channel`, `--age-group`), DUC/age-group notes, store listing metadata + asset specs, VRC checklist, updates, security checks. |
+| `scripts/store-release-check.mjs` | Zero-dependency preflight for a deployed URL (`npm run store:check -- <baseUrl> [packageName] [sha256]`): HTTPS, root gate/no-landing/desktop checks, manifest content type + JSON + start/scope + 192/512/maskable PNG icons, `sw.js`/`privacy.html`, `/.well-known/assetlinks.json` package + fingerprint, and 404 checks for dev/signing/leaked files (`server.js`, `certs/key.pem`, `tests/?`, `package.json`, `README.md`, `scripts/?`, `android.keystore`, `icons/Designer.png`). |
+| `.vercelignore`, `vercel.json` | Vercel serves only the static game (dev server, tests, certs, scripts, docs, git metadata and `icons/Designer.png` ignored); headers mark `sw.js` as `no-cache` (`Service-Worker-Allowed: /`), `manifest.webmanifest` as `application/manifest+json`, and pre-configure `/.well-known/assetlinks.json`. |
+| `.github/workflows/pages.yml` | Optional GitHub Pages workflow that stages only the static game (`index.html`, `style.css`, `privacy.html`, `manifest.webmanifest`, `sw.js`, `src/`, `audio/`, the three published icon PNGs, plus `.well-known/` and `CNAME` when present) and deploys it. Enable under **Settings ? Pages ? Source: GitHub Actions**. |
+| `tests/launch-gate.test.mjs` | 3 tests: landing/intro code removed (no `#landing`, no `src/landing.js`, no landing CSS, no landing mode strings in `main.js`, no landing.js in the service-worker shell), minimal mixed-reality shell structure, launch-gate styles + balanced CSS. |
+| `tests/pwa.test.mjs` | 10 tests: manifest + opaque PNG icon validation, `sw.js` static checks and a VM run against mock Cache Storage, store-installed PWA auto-launch / browser-tab gate / offline / pause-resume wiring, Meta-only copy, privacy page, deployment files. |
+| `tests/store-release.test.mjs` | 3 tests: `store-release-check.mjs` against a mock deployed site (pass case, missing assetlinks / wrong fingerprint / leaked file failures) and release docs/config presence. |
 
 ### Packaging & publishing checklist (outside the repo)
 
-1. **Deploy** the static files to a public HTTPS host (Vercel: `npx vercel@latest deploy --prod --yes`;
-   or enable the GitHub Pages workflow). Exclude `tests/`, `certs/`, `server.js`, `scripts/` — the
-   ignore files above already do this. Verify `https://<domain>/manifest.webmanifest` returns valid JSON.
+The full step-by-step release guide lives in [`STORE_RELEASE.md`](STORE_RELEASE.md). Short version:
+
+1. **Deploy** the static files to a public HTTPS host (Vercel: `npx.cmd vercel@latest deploy --prod --yes`;
+   or enable the GitHub Pages workflow). Exclude `tests/`, `certs/`, `server.js`, `scripts/`,
+   `icons/Designer.png` ? the ignore files above already do this. Verify
+   `https://<domain>/manifest.webmanifest` returns valid JSON, then run
+   `npm.cmd run store:check -- https://<domain> com.zeusballzak.spaceballs "<SHA-256>"`.
    - GitHub Pages note: a project site serves from `https://<user>.github.io/SpaceBalls/`, while
      Digital Asset Links must live at the **origin root** (`https://<host>/.well-known/assetlinks.json`),
      so use a custom domain (`CNAME`), a `<user>.github.io` user site, or Vercel/Cloudflare Pages for
      the store package.
 2. **Developer Dashboard** (<https://developers.meta.com/horizon/manage/>): create/verify the
-   organisation (admin verification is fastest), create the app (Platform: Meta Horizon Store) and
-   note its App ID; upload ALPHA/BETA builds for testing first.
-3. **Package** with Meta Quest Bubblewrap (Node 18+, JDK 17 auto-downloaded):
+   organisation (admin verification is fastest), accept the Developer Distribution Agreement as an org
+   admin, create the app (Platform: Meta Horizon Store) and note its App ID; upload ALPHA/BETA builds
+   for testing first.
+3. **Package** with Meta Quest Bubblewrap (Node 18+; JDK 17 auto-downloaded on first run):
    ```powershell
-   npm install --global @meta-quest/bubblewrap-cli
+   npm.cmd install --global @meta-quest/bubblewrap-cli
    mkdir C:\Users\Edward David\source\SpaceBalls-quest-pwa
    cd C:\Users\Edward David\source\SpaceBalls-quest-pwa
-   bubblewrap init --manifest=https://<domain>/manifest.webmanifest --metaquest
+   bubblewrap.cmd init --manifest=https://<domain>/manifest.webmanifest --metaquest
    #   app mode: immersive | Horizon Billing: No (no IAP) | create a new keystore and back it up
-   bubblewrap build
-   bubblewrap fingerprint generateAssetLinks   # host the output at https://<domain>/.well-known/assetlinks.json
-   adb install app-release-signed.apk          # launch from Unknown Sources: no URL bar, straight into MR
+   $env:BUBBLEWRAP_KEYSTORE_PASSWORD="<PW>"; $env:BUBBLEWRAP_KEY_PASSWORD="<PW>"
+   bubblewrap.cmd update; bubblewrap.cmd build
+   bubblewrap.cmd fingerprint generateAssetLinks   # host the output at https://<domain>/.well-known/assetlinks.json
+   adb install app-release-signed.apk              # launch from Unknown Sources: no URL bar, straight into MR
    ```
-   Review the generated project before building: `twa-manifest.json` → `horizonOSAppMode: "immersive"`;
-   `app/build.gradle` → `targetSdk = 34` (with `//noinspection ExpiredTargetSdkVersion`) and
-   `minSdkVersion` 29–34 (32 recommended); replace any `jcenter()` with `mavenCentral()`.
-4. **Store listing**: metadata (name ≤ 40, short description ≤ 500, long description ≤ 1500,
+   (In PowerShell use `npm.cmd` / `bubblewrap.cmd` if script execution is disabled; the scripted
+   non-TTY `twa-manifest.json` path is in `STORE_RELEASE.md`.) Review the generated project before
+   building: `twa-manifest.json` ? `horizonOSAppMode: "immersive"`; `app/build.gradle` ? `targetSdk = 34`
+   (with `//noinspection ExpiredTargetSdkVersion`) and `minSdkVersion` 29?34 (32 recommended); replace
+   any `jcenter()` with `mavenCentral()`.
+4. **Upload**: `ovr-platform-util upload-quest-build --app-id <id> --app-secret <secret> --apk
+   app-release-signed.apk --channel ALPHA --age-group TEENS_AND_ADULTS --notes "?"` (or Meta Quest
+   Developer Hub ? App Distribution ? Release Channels).
+5. **Store listing**: metadata (name ? 40, short description ? 500, long description ? 1500,
    keywords), specs (single user, Touch controllers, roomscale, internet required), privacy policy URL
-   (`https://<domain>/privacy.html`), IARC content rating, assets (Hero 3000×900, Covers 2560×1440 /
-   1440×1440 / 1008×1440, Mini 1080×360, 512×512 icon, **five unique 2560×1440 in-headset
-   screenshots**, optional trailer 30 s–2 min) and submit for review.
-5. **Updating**: deploy the website — the wrapper loads the live URL (bump `CACHE_VERSION` in
+   (`https://<domain>/privacy.html`), IARC content rating, assets (Hero 3000?900, Covers 2560?1440 /
+   1440?1440 / 1008?1440, Mini 1080?360, 512?512 icon, **five unique 2560?1440 in-headset
+   screenshots**, optional trailer 30 s?2 min), copy the tested build to Production and submit for review.
+6. **Updating**: deploy the website ? the wrapper loads the live URL (bump `CACHE_VERSION` in
    `sw.js`). Only wrapper changes (name, icon, app mode, billing) need a new APK upload.
 
 ## How the game works
 
 | File | Responsibility |
 | --- | --- |
-| `index.html`, `style.css` | Compact launch gate (`#launch-gate`, the only 2D screen shown: splash / unsupported / error / session-end retry), hidden reference landing markup (`#landing`, intro disabled), in-headset DOM overlay HUD, hidden desktop HUD. The disabled landing page is an original space-themed title page: a **custom vector display font for `SPACEBALLS`** drawn as SVG stroke glyphs (gradient neon strokes, extruded depth layer, planetary orbit accent, star sparkles inside the P/B counters, masked animated sheen, floating glow, no external font/image files), a deep-space backdrop (animated procedural canvas starfield + nebula gradients + scanlines + vignette), a feature-rich six-card mission readout (Real-room WebXR, 32 living worlds, 156-weapon arsenal, Patrol spaceships, Physics playground, Living ambience) plus at-a-glance stats pills (32 planet types · 156 weapons · 3 ship classes · 100% procedural) and the full 156-weapon blurb (incl. the spore-spreading mushroom, chain-lightning bolt, harmless fart clouds, shattering beer bottle, three-bite protein bar with a 10-second blue filter, Cupid's love arrow that sends planets drifting together under floating hearts, a painted wooden boomerang that spins out in a wide loop and comes right back to you, a flood that fills the bottom half of the room with glossy ocean waves, swimming fish and dolphins, a slow 20-second snowfall and a 20-second rain shower, a 20-second Kitty makeover that turns every planet into a differently colored metallic anime cat-head world, a Roodooken electric fireball with a white core and electric-blue aura that knocks planets back on every hit and explodes them after 3 hits, a Scorpion-style Come Over Here spear-chain that reels planets and spaceships in to explode at your feet, an autumn Wind that blows leaves across the room from one direction for 20 seconds, a Rift that tears a jagged black-and-purple hole in space and swallows planets and spaceships into its shrinking void, a Spin that spins a planet or spaceship faster and faster until it flattens into a disc and pops into particles, a Dance that drops a synth drum and bass beat and gets every planet bouncing to it, an Ascension where light beams from the sky make every planet float up and vanish above the ceiling, a Sakura that grows a big cherry blossom tree with pink petals slowly drifting down, a Disco makeover that turns every planet into a spinning mirror-ball disco ball while coloured light cones sweep the room to a disco groove, a Glitch dart that turns a planet 90 degrees on a random axis and corrupts it with a glitching video filter, a Mister Freeze icy beam that freezes a planet or spaceship in place, grows icicles downward from its middle to its base and then shatters it into ice shards, a Buzz Swarm whose flock of bees flies to the target planet or spaceship, stings it until it turns lime green and explodes, a Roboto robot that enters from your left or right side, rockets to the target planet and punches it so it explodes, a Cube World makeover that morphs planets into cubes, an Abundance shower of gold coins with environment-map reflections that rain from the sky for 5 seconds, bounce off planets and pile up on the floor) — no irrelevant measurements like centimetres — glass launch deck, and short-viewport/mobile breakpoints |
-| `src/landing.js` | Procedural landing-page backdrop on `#space-bg`: 3 parallax layers of twinkling drifting stars with 4-point flares, shooting stars with tapered trails, a ringed gas giant (banded sphere, atmosphere glow, back/front rings, orbiting moon) and a distant small planet, pointer parallax, HiDPI resize, pauses when `#landing` is hidden or the tab is backgrounded, static frame under `prefers-reduced-motion` |
+| `index.html`, `style.css` | Minimal mixed-reality shell: the compact launch gate (`#launch-gate` ? icon, SPACEBALLS title, Meta Quest 3 / 3S tagline, status, error box, Enter Mixed Reality retry button, privacy link), the in-headset DOM overlay HUD (`#xr-overlay`) and the hidden dormant desktop HUD (`#desktop-hud`). The landing/intro page markup, its styles and `src/landing.js` were removed; the gate styles live in `style.css` under the launch-gate/buttons/XR-overlay/desktop-preview/loading-overlay sections, with responsive + reduced-motion rules. |
 | `server.js` | Zero-dependency HTTP + HTTPS static server, `/api/info`, address banner |
 | `src/cert-gen.js` | Dependency-free X.509 local CA + leaf certificate generator and cache/validator (`npm run certs`) |
 | `src/main.js` | App state machine: launch gate → XR loop (auto-entered on load; intro screen hidden, desktop preview dormant behind `DESKTOP_PREVIEW_ENABLED = false`), HUD, placement glue, HTTPS hint; simulation-scaled `app.worldTime` render clock (`+= dt * game.timeScale`) and is passed to `game.update`/`renderView`, while external world systems (`effects`, `explosions`, `smoke`, `comets`, `debris`, `syncImploderVisuals`) update with `worldDt = dt * game.timeScale` (so Slow Motion slows the whole world); passes `fan: game.fan` to `renderView` in both XR and desktop for the held first-person Fan |

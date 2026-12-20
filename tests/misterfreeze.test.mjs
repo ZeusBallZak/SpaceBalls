@@ -708,11 +708,6 @@ test('wiring: scene builds icicles/shards + beams + frozen bob, main passes free
   const shaders = read('src/shaders.js');
   assert.ok(shaders.includes('export const ICE_VS') && shaders.includes('export const ICE_FS') && shaders.includes('export const FREEZE_BEAM_VS') && shaders.includes('export const FREEZE_BEAM_FS'));
 
-  const html = read('index.html');
-  assert.ok(/156<\/b> weapons/.test(html) && /156-weapon arsenal/.test(html), 'landing page shows 156 weapons');
-  assert.ok(html.includes('Hunt crystals for 155 powerups'), 'landing page shows 41 powerups');
-  assert.ok(html.includes('a Mister Freeze icy beam that freezes a planet or spaceship in place, grows icicles downward from its middle to its base and then shatters it into ice shards'), 'landing copy describes Mister Freeze');
-  assert.ok(html.includes('a Mister Freeze ray that freezes a target in place under growing icicles and shatters it into ice shards'), 'feature card mentions Mister Freeze');
   const readme = read('README.md');
   assert.ok(readme.includes('**Mister Freeze**') && readme.includes('FREEZE_BEAM_GROW_TIME') && readme.includes('FREEZE_ICICLE_COUNT') && readme.includes('FREEZE_DURATION') && readme.includes('buildIcicle') && readme.includes('buildIceShard') && readme.includes('ICE_VS') && readme.includes('FREEZE_BEAM_VS') && readme.includes('ice shards'), 'README documents Mister Freeze');
   assert.ok(read('package.json').includes('node tests/misterfreeze.test.mjs'), 'test script runs the Mister Freeze tests');

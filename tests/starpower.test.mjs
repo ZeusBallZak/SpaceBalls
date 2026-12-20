@@ -534,13 +534,6 @@ test('wiring: Star Power registration, 80 cm sun projectiles, sun shader + rende
   const loader = read('tests/loader.test.mjs');
   assert.ok(loader.includes('171 pre-calculated') && loader.includes('files.length, 171') && loader.includes('voiceBuffers.size, 156'), 'loader counts updated to 171 assets / 156 voice lines');
 
-  const html = read('index.html');
-  assert.ok(/156<\/b> weapons/.test(html) && /156-weapon arsenal/.test(html), 'landing page shows 156 weapons');
-  assert.ok(html.includes('Hunt crystals for 155 powerups'), 'landing page shows 46 powerups');
-  assert.ok(html.includes('a Star Power that fires a giant glowing yellow, green or red sun that makes anything it hits explode instantly'), 'landing copy describes Star Power (yellow, green, red suns, instant explosion)');
-  const landing = html.slice(html.indexOf('id="landing"'), html.indexOf('id="xr-overlay"'));
-  assert.ok(!/\bcm\b|centimet/i.test(landing), 'no cm / centimetre text on the landing page');
-
   const readme = read('README.md');
   assert.ok(readme.includes('**Star Power**') && readme.includes('STAR_POWER_DIAMETER = 0.8') && readme.includes('STAR_POWER_RADIUS = 0.4') && readme.includes('80 cm') && readme.includes('Yellow Sun') && readme.includes('Green Sun') && readme.includes('Red Sun') && readme.includes('instantly'), 'README documents Star Power (80 cm suns, Yellow/Green/Red, instant explosions)');
   assert.ok(/156 weapons/.test(readme) && /155 crystals|155 crystal/.test(readme) && /1\/155/.test(readme), 'README counts updated');

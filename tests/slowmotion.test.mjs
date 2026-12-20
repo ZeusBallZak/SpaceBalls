@@ -320,12 +320,6 @@ test('wiring: game scales dt by timeScale + real-time 20 s timer, main scales wo
   const audio = read('src/audio.js');
   assert.ok(audio.includes('slowMotion() {') && audio.includes("slowmotion: 'audio/voice/slowmotion.wav'"), 'audio synth + voice line');
 
-  const html = read('index.html');
-  assert.ok(/156<\/b> weapons/.test(html) && /156-weapon arsenal/.test(html), 'landing page shows 156 weapons');
-  assert.ok(html.includes('Hunt crystals for 155 powerups'), 'landing page shows 41 powerups');
-  assert.ok(html.includes('a Slow Motion field that makes time 10x slower for 20 seconds'), 'landing copy describes Slow Motion');
-  assert.ok(html.includes('a Slow Motion field that slows time 10x for 20 seconds'), 'feature card mentions Slow Motion');
-
   const readme = read('README.md');
   assert.ok(readme.includes('**Slow Motion**') && readme.includes('SLOW_MOTION_SCALE = 0.1') && readme.includes('SLOW_MOTION_DURATION = 20.0') && readme.includes('timeScale') && readme.includes('10x slower'), 'README documents Slow Motion + the timeScale variable');
   assert.ok(read('package.json').includes('node tests/slowmotion.test.mjs'), 'test script runs the Slow Motion tests');

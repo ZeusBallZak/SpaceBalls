@@ -1,6 +1,11 @@
-// Procedural SpaceBalls PWA / store icon generator (zero dependencies).
+// Procedural SpaceBalls PWA / store icon generator (zero dependencies) — a
+// fallback used to bootstrap the icons. The shipped icons are the designer
+// artwork derived from icons/Designer.png (opaque, full-bleed, 192/512/512
+// maskable), so this script refuses to overwrite existing icons unless run
+// with --force.
 //
-//   node scripts/generate-icons.mjs      (or: npm run icons)
+//   node scripts/generate-icons.mjs            (skips if icons already exist)
+//   node scripts/generate-icons.mjs --force    (overwrite the fallback art)
 //
 // Writes 24-bit RGB PNGs into ./icons:
 //   icon-192.png          192x192  PWA "any" icon
@@ -328,6 +333,14 @@ function writeIcon(name, size, opts) {
 }
 
 fs.mkdirSync(outDir, { recursive: true });
+const force = process.argv.includes('--force');
+const targets = ['icon-192.png', 'icon-512.png', 'icon-512-maskable.png'];
+const existing = targets.filter((name) => fs.existsSync(path.join(outDir, name)));
+if (existing.length > 0 && !force) {
+  console.log('Icons already exist (' + existing.join(', ') + ') — keeping the shipped designer artwork.');
+  console.log('Run with --force to overwrite them with the procedural fallback art.');
+  process.exit(0);
+}
 console.log('Generating procedural SpaceBalls icons...');
 writeIcon('icon-192.png', 192, { maskable: false });
 writeIcon('icon-512.png', 512, { maskable: false });

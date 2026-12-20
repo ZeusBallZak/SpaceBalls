@@ -515,10 +515,6 @@ test('scene applies danceY + danceRoll to planetModel, main passes dance to both
   assert.ok(game.includes('this.audio.dance()') && game.includes("weapon: 'dance'"), 'audio + fire result');
   const audio = read('src/audio.js');
   assert.ok(audio.includes('dance() {') && audio.includes("dance: 'audio/voice/dance.wav'") && audio.includes("from './dance.js'"), 'audio synth + voice line');
-  const html = read('index.html');
-  assert.ok(/156<\/b> weapons/.test(html) && /156-weapon arsenal/.test(html), 'landing page shows 156 weapons');
-  assert.ok(html.includes('a Dance that drops a synth drum and bass beat and gets every planet bouncing to it'), 'landing copy describes Dance');
-  assert.ok(html.includes('a beat-dropping Dance'), 'feature card mentions Dance');
   const readme = read('README.md');
   assert.ok(readme.includes('**Dance**') && readme.includes('DANCE_BPM') && readme.includes('drum & bass') && readme.includes('bounce'), 'README documents Dance');
   assert.ok(read('package.json').includes('node tests/dance.test.mjs'), 'test script runs the Dance tests');

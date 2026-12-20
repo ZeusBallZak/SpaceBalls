@@ -741,10 +741,6 @@ test('scene renders flood water + snow + rain; main passes all three in both vie
   const shaderCheck = read('tests/shader-check.html');
   for (const k of ['flood-water', 'snowflakes', 'rain-streaks']) assert.ok(shaderCheck.includes(`check('${k}'`), `shader-check ${k}`);
   assert.ok(shaderCheck.includes('WATER_VS') && shaderCheck.includes('SNOW_VS') && shaderCheck.includes('RAIN_VS'));
-  const html = read('index.html');
-  assert.ok(/156<\/b> weapons/.test(html) && /156-weapon arsenal/.test(html), 'landing page shows 156 weapons');
-  assert.ok(/fills the bottom half of the room/.test(html) && /glossy ocean waves/.test(html) && /20-second snowfall/.test(html) && /20-second rain shower/.test(html), 'landing copy describes flood, snow and rain');
-  assert.ok(/room-filling flood/.test(html) && /20-second snowfall and rain showers/.test(html), 'feature card describes weather weapons');
   const readme = read('README.md');
   assert.ok(readme.includes('**Flood**') && readme.includes('**Snow**') && readme.includes('**Rain**'), 'README documents Flood, Snow and Rain');
   assert.ok(read('package.json').includes('node tests/weather.test.mjs'), 'test script runs the weather tests');

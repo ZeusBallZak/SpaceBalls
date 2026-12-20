@@ -1,13 +1,14 @@
 // PWA / Meta Horizon Store preparation tests: `node tests/pwa.test.mjs`
-// Covers the web app manifest + procedural icons, the service worker (static
-// checks and a VM run against mock Cache Storage), the store-PWA auto-launch
-// (/ ?pwa=1 / Digital Goods detection), offline notice, XR hidden-session
+// Covers the web app manifest + icons, the service worker (static checks and a
+// VM run against mock Cache Storage), the store-installed PWA auto-launch
+// (Digital Goods detection + immersive-ar), offline notice, XR hidden-session
 // pause/resume, Meta-only user-facing copy, the privacy policy page and the
 // deployment ignore/workflow files.
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import vm from 'node:vm';
+import zlib from 'node:zlib';
 import { fileURLToPath } from 'node:url';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -40,6 +41,43 @@ function pngInfo(file) {
   return { buf, width: buf.readUInt32BE(16), height: buf.readUInt32BE(20), bitDepth: buf[24], colorType: buf[25] };
 }
 
+// True when every pixel of an 8-bit RGBA PNG has alpha 255 (store icons must
+// be opaque — no transparency or rounded corners).
+function pngAllOpaque(buf) {
+  const w = buf.readUInt32BE(16), h = buf.readUInt32BE(20), ct = buf[25];
+  if (ct !== 6) return true;
+  const idat = [];
+  for (let p = 8; p < buf.length;) {
+    const len = buf.readUInt32BE(p);
+    const type = buf.toString('ascii', p + 4, p + 8);
+    if (type === 'IDAT') idat.push(buf.subarray(p + 8, p + 8 + len));
+    if (type === 'IEND') break;
+    p += 12 + len;
+  }
+  const bpp = 4, stride = w * bpp, raw = zlib.inflateSync(Buffer.concat(idat));
+  let prev = Buffer.alloc(stride), off = 0;
+  for (let y = 0; y < h; y++) {
+    const ft = raw[off++];
+    const line = Buffer.from(raw.subarray(off, off + stride));
+    off += stride;
+    for (let x = 0; x < stride; x++) {
+      const a = x >= bpp ? line[x - bpp] : 0, b = prev[x], c = x >= bpp ? prev[x - bpp] : 0;
+      let v = line[x];
+      if (ft === 1) v = (v + a) & 255;
+      else if (ft === 2) v = (v + b) & 255;
+      else if (ft === 3) v = (v + ((a + b) >> 1)) & 255;
+      else if (ft === 4) {
+        const pa = Math.abs(b - c), pb = Math.abs(a - c), pc = Math.abs(a + b - 2 * c);
+        v = (v + (pa <= pb && pa <= pc ? a : pb <= pc ? b : c)) & 255;
+      }
+      line[x] = v;
+    }
+    for (let x = 3; x < stride; x += 4) if (line[x] !== 255) return false;
+    prev = line;
+  }
+  return true;
+}
+
 // ------------------------------------------------------- manifest + icons ---
 await test('manifest.webmanifest is a valid installable WebXR PWA manifest with 512px icons', () => {
   assert.equal(manifest.name, 'SpaceBalls');
@@ -62,17 +100,20 @@ await test('manifest.webmanifest is a valid installable WebXR PWA manifest with 
     assert.equal(png.width, w, icon.src + ' width');
     assert.equal(png.height, h, icon.src + ' height');
     assert.equal(png.bitDepth, 8, icon.src + ' 8-bit');
-    assert.equal(png.colorType, 2, icon.src + ' 24-bit RGB (store icon requirement)');
-    assert.ok(png.buf.length > 15000, icon.src + ' has real rendered artwork');
+    assert.ok(png.colorType === 2 || png.colorType === 6, icon.src + ' RGB/RGBA PNG');
+    assert.ok(pngAllOpaque(png.buf), icon.src + ' is fully opaque (no transparency / rounded corners)');
+    assert.ok(png.buf.length > 15000, icon.src + ' has real artwork');
   }
-  // The maskable variant is a distinct, smaller-safe-area rendering.
-  assert.ok(!fs.readFileSync(path.join(root, 'icons/icon-512.png')).equals(fs.readFileSync(path.join(root, 'icons/icon-512-maskable.png'))), 'maskable icon differs from the any icon');
-  // index.html links the manifest + icons; icons are procedural (no raster <img> tags).
+  // Designer source artwork stays in the repo; generated icons must not be
+  // silently overwritten by the procedural fallback generator.
+  assert.ok(exists('icons/Designer.png'), 'designer icon source kept in icons/Designer.png');
+  assert.ok(read('scripts/generate-icons.mjs').includes("--force"), 'fallback icon generator requires --force before overwriting icons');
+  // index.html links the manifest + icons via <link> tags (no raster <img> tags).
   assert.ok(html.includes('<link rel="manifest" href="manifest.webmanifest" />'), 'index.html links the manifest');
   assert.ok(html.includes('rel="icon"') && html.includes('href="icons/icon-192.png"') && html.includes('href="icons/icon-512.png"'), 'favicon links');
   assert.ok(html.includes('name="description"'), 'meta description');
   assert.ok(!/<img\b/i.test(html), 'no raster <img> tags in index.html');
-  assert.ok(pkg.scripts.icons === 'node scripts/generate-icons.mjs' && exists('scripts/generate-icons.mjs'), 'icons are reproducible with npm run icons');
+  assert.ok(pkg.scripts.icons === 'node scripts/generate-icons.mjs' && exists('scripts/generate-icons.mjs'), 'procedural fallback icon generator script is present');
 });
 
 // ---------------------------------------------------------- service worker ---
@@ -234,10 +275,10 @@ await test('sw.js behaviour (VM + mock Cache Storage): precache, cleanup, networ
 });
 
 // ------------------------------------------------- main.js / xr.js wiring ---
-await test('direct mixed-reality launch: loads straight into immersive-ar; intro screen and desktop preview are disabled', () => {
-  // Intro screen disabled: hidden at load and never shown by the launch path.
-  assert.ok(/<section id="landing" class="landing hidden" aria-hidden="true" hidden>/.test(html), 'marketing intro (#landing) is hidden by default');
-  const gate = html.slice(html.indexOf('<section id="launch-gate"'), html.indexOf('<!-- Intro/marketing landing page'));
+await test('store-installed WebXR PWA auto-launch: getDigitalGoodsService + immersive-ar goes straight into MR; landing page removed; desktop preview disabled', () => {
+  // No landing/intro page exists any more — only the compact launch gate.
+  assert.ok(!html.includes('id="landing"') && !exists('src/landing.js') && !html.includes('landing.js'), 'landing page markup + script removed');
+  const gate = html.slice(html.indexOf('<section id="launch-gate"'), html.indexOf('<!-- HUD rendered inside the headset'));
   assert.ok(gate.includes('class="launch-gate hidden"') && gate.includes('id="support-msg"') && gate.includes('id="error-msg"') && gate.includes('id="btn-xr"'), 'compact launch gate present and hidden until needed');
   assert.ok(!html.includes('btn-preview') && !html.includes('btn-leave-preview'), 'desktop preview buttons removed from the page');
   // Desktop preview disabled in main.js (UI bindings + preview URL entry gone, startDesktop guarded).
@@ -247,23 +288,25 @@ await test('direct mixed-reality launch: loads straight into immersive-ar; intro
   assert.ok(!main.includes('btnPreview') && !main.includes('btnLeavePreview'), 'no desktop preview UI bindings in main.js');
   assert.ok(!main.includes("params.get('preview')") && !main.includes('autostart'), 'no ?preview=1 / autostart desktop preview entry');
   assert.ok(!main.includes('startDesktop();'), 'nothing calls startDesktop() anymore');
-  // Direct launch: startup checks XR support then calls launchIntoMR() -> enterXR() with no tap.
+  assert.ok(!main.includes('ui.landing') && !main.includes("$('landing')") && !/['"]landing['"]/.test(main), 'no landing UI/state code in main.js (app mode is now gate/xr/desktop)');
+  // Store-installed PWA auto launch (Meta WebXR PWA guide): Digital Goods detection + immersive-ar support -> enterXR() with no tap.
+  assert.ok(main.includes('function isStoreInstalledPwa() {') && main.includes("return typeof window.getDigitalGoodsService === 'function';"), 'installed-PWA detection uses getDigitalGoodsService');
   assert.ok(main.includes('function launchIntoMR() {') && main.includes('function showLaunchGate(status) {'), 'launch gate helpers');
   const bootStart = main.indexOf('(async () => {', main.indexOf('function launchIntoMR()'));
   const boot = main.slice(bootStart, main.indexOf('service worker ---', bootStart));
-  assert.ok(boot.includes('const arOk = await isImmersiveARSupported();') && boot.includes('if (!arOk) {') && boot.includes('launchIntoMR();'), 'startup checks immersive-ar support then launches MR directly');
+  assert.ok(boot.indexOf('const arOk = await isImmersiveARSupported();') < boot.indexOf('if (isStoreInstalledPwa())'), 'immersive-ar support is checked before the PWA launch decision');
+  assert.ok(boot.includes('if (isStoreInstalledPwa()) {') && boot.includes('launchIntoMR();') && boot.includes('return;'), 'store-installed PWA launches MR directly on load');
+  assert.ok(boot.includes("showLaunchGate('Ready for mixed reality. Tap Enter Mixed Reality to start.');") && boot.includes('ui.btnXr.disabled = false;'), 'regular browser tab with XR support gets the gate with an enabled Enter Mixed Reality button (tap supplies user activation)');
   const launchFn = main.slice(main.indexOf('function launchIntoMR() {'), main.indexOf("window.addEventListener('online'"));
   assert.ok(launchFn.includes('enterXR();') && !launchFn.includes('await '), 'enterXR() called immediately (keeps the app-icon user activation)');
-  assert.ok(!main.includes('getDigitalGoodsService') && !main.includes("params.get('pwa')"), 'no PWA-only / ?pwa=1 gating: every launch goes straight into MR');
   const gateFn = main.slice(main.indexOf('function showLaunchGate(status) {'), main.indexOf('// Offline notice'));
-  assert.ok(gateFn.includes("ui.launchGate.classList.remove('hidden');") && gateFn.includes("ui.landing.classList.add('hidden');"), 'gate hides the intro and shows only the compact gate');
+  assert.ok(gateFn.includes("ui.launchGate.classList.remove('hidden');") && !gateFn.includes('landing'), 'gate only toggles the compact launch gate');
   // Session lifecycle: success hides gate; failure / session end show gate with retry enabled.
   const xrFn = main.slice(main.indexOf('async function enterXR() {'), main.indexOf('let xrPaused = false;'));
   assert.ok(xrFn.includes("ui.launchGate.classList.add('hidden');"), 'gate hidden once the XR session starts');
   assert.ok(xrFn.includes("showLaunchGate('Starting mixed reality failed.');") && xrFn.includes('ui.btnXr.disabled = false;'), 'failed start shows gate + enables retry');
   const endFn = main.slice(main.indexOf('function handleXREnd() {'), main.indexOf('function cleanupXR() {'));
   assert.ok(endFn.includes("showLaunchGate('Mixed-reality session ended. Tap Enter Mixed Reality to jump back in.');") && endFn.includes('ui.btnXr.disabled = false;'), 'session end shows gate with retry button');
-  assert.ok(!main.includes("ui.landing.classList.remove('hidden')"), 'main.js never un-hides the intro/landing screen');
   // manifest + CSS
   assert.equal(manifest.start_url, './');
   const css = read('style.css');
@@ -307,9 +350,9 @@ await test('XR hidden-session pause: visibilitychange stops music/audio and skip
 await test('user-facing copy is Meta Quest only and store-safe (no Pico / other platforms / dev text in PWA errors)', () => {
   assert.ok(!/Pico/i.test(html + main + xr), 'no Pico mentions in index.html / main.js / xr.js');
   assert.ok(!/Vision Pro|HoloLens|SteamVR|PSVR|PlayStation VR/i.test(html + main), 'no other-platform headset names');
-  assert.ok(!html.includes('other depth-sensing immersive-ar devices'), 'footer no longer mentions other devices');
-  assert.ok(html.includes('Best on Meta Quest 3 / 3S'), 'footer names Meta Quest 3 / 3S');
-  assert.ok(html.includes('href="privacy.html"') && html.includes('>Privacy policy</a>'), 'landing footer links the privacy policy');
+  assert.ok(!/other depth-sensing|other devices/i.test(html), 'no other-device copy in index.html');
+  assert.ok(html.includes('Mixed Reality · Meta Quest 3 / 3S'), 'launch gate tagline names Meta Quest 3 / 3S');
+  assert.ok(html.includes('href="privacy.html"') && html.includes('>Privacy policy</a>'), 'launch gate links the privacy policy');
   assert.ok(main.includes('Open SpaceBalls in Meta Quest Browser on Meta Quest 3 / 3S.'), 'gate messages name Meta Quest Browser on Meta Quest 3 / 3S');
   const catchBlock = main.slice(main.indexOf('      const detail = err && err.message ? String(err.message) : String(err);', main.indexOf('async function enterXR()')), main.indexOf('let xrPaused = false;'));
   assert.ok(catchBlock.includes('SpaceBalls could not start the mixed-reality session.') && catchBlock.includes('Make sure mixed reality is available on your headset, then try again.'), 'friendly error copy');
@@ -319,7 +362,7 @@ await test('user-facing copy is Meta Quest only and store-safe (no Pico / other 
   assert.ok(catchBlock.indexOf('isLocalDevHost()') < catchBlock.indexOf('adb reverse'), 'adb hint only inside the local-dev-host branch');
   const launchSection = main.slice(main.indexOf('// ------------------------------------------------ launch gate & offline ---'));
   assert.ok(!/adb reverse/.test(launchSection), 'no adb hints in the direct-launch / gate path');
-  const gateMarkup = html.slice(html.indexOf('<section id="launch-gate"'), html.indexOf('<!-- Intro/marketing landing page'));
+  const gateMarkup = html.slice(html.indexOf('<section id="launch-gate"'), html.indexOf('<!-- HUD rendered inside the headset'));
   assert.ok(!/Desktop Preview/.test(gateMarkup), 'visible gate markup has no desktop preview mention');
 });
 
@@ -361,7 +404,7 @@ await test('deployment config ignores dev/test files (Vercel ignore + headers, G
   assert.ok(mfHeader && mfHeader.headers.some((h) => h.key === 'Content-Type' && /application\/manifest\+json/.test(h.value)), 'manifest served as application/manifest+json');
   assert.ok(vj.headers.some((h) => h.source === '/.well-known/assetlinks.json'), 'assetlinks.json header rule ready');
   const wf = read('.github/workflows/pages.yml');
-  for (const t of ['cp index.html style.css privacy.html manifest.webmanifest sw.js _site/', 'cp -r src audio icons _site/', 'actions/upload-pages-artifact', 'actions/deploy-pages']) {
+  for (const t of ['cp index.html style.css privacy.html manifest.webmanifest sw.js _site/', 'cp -r src audio _site/', 'cp icons/icon-192.png icons/icon-512.png icons/icon-512-maskable.png _site/icons/', 'actions/upload-pages-artifact', 'actions/deploy-pages']) {
     assert.ok(wf.includes(t), 'pages workflow stages: ' + t);
   }
   assert.ok(!/cp -r (tests|certs|scripts)|cp server\.js/.test(wf), 'pages workflow never stages tests/certs/scripts/server');

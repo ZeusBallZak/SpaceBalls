@@ -514,8 +514,6 @@ test('sticky bomb wiring: game chain logic, projectiles, scene rendering + halos
   assert.ok(fs.existsSync(path.join(root, 'audio', 'voice', 'stickybomb.wav')), 'sticky bomb voice line exists');
   const audioSrc = fs.readFileSync(path.join(root, 'src', 'audio.js'), 'utf8');
   assert.ok(audioSrc.includes("stickybomb: 'audio/voice/stickybomb.wav'"), 'sticky bomb voice line registered');
-  const html = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
-  assert.ok(html.includes('sticky bomb'), 'landing page mentions the sticky bomb');
   const readme = fs.readFileSync(path.join(root, 'README.md'), 'utf8');
   assert.ok(readme.includes('Sticky Bomb') || readme.includes('sticky bomb'), 'README documents the sticky bomb');
 });

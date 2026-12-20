@@ -177,7 +177,7 @@ test('controller cycling is wired into both desktop and XR game loops (only duri
   // the cycle helper calls announceWeapon(type) so A-button changes are voiced
   const cycleFn = main.slice(main.indexOf('function cycleWeaponFromController()'), main.indexOf('function pollControllerWeaponCycle()'));
   assert.ok(cycleFn.includes('announceWeapon(type);'), 'A-button weapon change triggers the voice-over announcement');
-  assert.ok(main.includes("app.mode !== 'landing' && !app.loading"), 'ignores presses on the landing page / loading overlay');
+  assert.ok(main.includes("app.mode !== 'gate' && !app.loading"), 'ignores presses while the launch gate is showing / loading overlay');
   const html = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
   assert.ok(html.includes('Pad A: next weapon'), 'desktop HUD hint mentions Pad A');
   const doc = fs.readFileSync(path.join(root, 'README.md'), 'utf8');

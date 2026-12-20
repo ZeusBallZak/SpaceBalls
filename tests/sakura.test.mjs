@@ -581,10 +581,6 @@ test('scene renders the sakura tree mesh + petal billboards, main passes sakura 
   assert.ok(audio.includes('sakura() {') && audio.includes("sakura: 'audio/voice/sakura.wav'"), 'audio synth + voice line');
   const shaderCheck = read('tests/shader-check.html');
   assert.ok(shaderCheck.includes('SAKURA_VS') && shaderCheck.includes('SAKURA_FS') && shaderCheck.includes('SAKURA_PETAL_VS') && shaderCheck.includes('SAKURA_PETAL_FS') && shaderCheck.includes("check('sakura-tree'") && shaderCheck.includes("check('sakura-petal'"), 'shader-check covers sakura-tree + sakura-petal');
-  const html = read('index.html');
-  assert.ok(/156<\/b> weapons/.test(html) && /156-weapon arsenal/.test(html), 'landing page shows 156 weapons');
-  assert.ok(html.includes('a Sakura that grows a big cherry blossom tree with pink petals slowly drifting down'), 'landing copy describes Sakura');
-  assert.ok(html.includes('a petal-drifting Sakura'), 'feature card mentions Sakura');
   const readme = read('README.md');
   assert.ok(readme.includes('**Sakura**') && readme.includes('SAKURA_DURATION') && readme.includes('buildSakuraTree') && readme.includes('cherry blossom tree'), 'README documents Sakura');
   assert.ok(read('package.json').includes('node tests/sakura.test.mjs'), 'test script runs the Sakura tests');

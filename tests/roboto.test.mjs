@@ -655,12 +655,6 @@ test('wiring: scene builds the Roboto mecha + draw pass, main passes robotos to 
   const shaders = read('src/shaders.js');
   assert.ok(shaders.includes('export const ROBOTO_VS') && shaders.includes('export const ROBOTO_FS'));
 
-  const html = read('index.html');
-  assert.ok(/156<\/b> weapons/.test(html) && /156-weapon arsenal/.test(html), 'landing page shows 156 weapons');
-  assert.ok(html.includes('Hunt crystals for 155 powerups'), 'landing page shows 41 powerups');
-  assert.ok(html.includes('a Roboto robot that enters from your left or right side, rockets to the target planet and punches it so it explodes'), 'landing copy describes Roboto entering from the side');
-  assert.ok(html.includes('a Roboto mecha that enters from your side and punches a target planet so it explodes'), 'feature card mentions Roboto side entry');
-
   const readme = read('README.md');
   assert.ok(readme.includes('**Roboto**') && readme.includes('ROBOTO_SPAWN_TIME') && readme.includes('ROBOTO_IMPACT_AGE') && readme.includes('ROBOTO_ARM_EXTEND') && readme.includes('ROBOTO_ENTRY_SIDE_MIN') && readme.includes('buildRoboto') && readme.includes('ROBOTO_VS') && readme.includes('Gundam') && readme.includes('Transformers') && readme.includes('punches') && readme.includes('wasted'), 'README documents Roboto (side entry + planet-only wasted ammo)');
   assert.ok(read('package.json').includes('node tests/roboto.test.mjs'), 'test script runs the Roboto tests');

@@ -556,8 +556,6 @@ test('scene renders the 3D boomerang with spin/bank; main passes boomerangs in b
   assert.ok(audio.includes('boomerang()') && audio.includes('boomerangCatch()') && audio.includes("boomerang: 'audio/voice/boomerang.wav'"));
   const shaderCheck = read('tests/shader-check.html');
   assert.ok(shaderCheck.includes('BOOMERANG_VS') && shaderCheck.includes('BOOMERANG_FS') && shaderCheck.includes("check('boomerang-spin'"));
-  const html = read('index.html');
-  assert.ok(/painted wooden boomerang/.test(html) && /returning painted boomerang/.test(html) && /156<\/b> weapons/.test(html) && /156-weapon arsenal/.test(html), 'landing page mentions the boomerang + 25 weapons');
   const readme = read('README.md');
   assert.ok(readme.includes('Boomerang'), 'README documents the Boomerang');
   assert.ok(read('package.json').includes('node tests/boomerang.test.mjs'), 'test script runs the Boomerang tests');

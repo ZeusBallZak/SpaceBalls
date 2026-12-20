@@ -712,13 +712,6 @@ test('wiring: Nuke registration, blast + cloud methods, geometry + shaders + sce
   const loader = read('tests/loader.test.mjs');
   assert.ok(loader.includes('171 pre-calculated') && loader.includes('files.length, 171') && loader.includes('voiceBuffers.size, 156'), 'loader counts updated to 171 assets / 156 voice lines');
 
-  const html = read('index.html');
-  assert.ok(/156<\/b> weapons/.test(html) && /156-weapon arsenal/.test(html), 'landing page shows 156 weapons');
-  assert.ok(html.includes('Hunt crystals for 155 powerups'), 'landing page shows 155 powerups');
-  assert.ok(html.includes('a Nuke that sets off a full nuclear mushroom cloud with a blinding flash, fireball, rising stem and rolling cap'), 'landing copy describes the Nuke mushroom cloud');
-  const landing = html.slice(html.indexOf('id="landing"'), html.indexOf('id="xr-overlay"'));
-  assert.ok(!/\bcm\b|centimet/i.test(landing), 'no cm / centimetre text on the landing page');
-
   const readme = read('README.md');
   assert.ok(readme.includes('**Nuke**') && readme.includes('nuclear mushroom cloud') && readme.includes('NUKE_BLAST_RADIUS = 5.0') && readme.includes('NUKE_DURATION = 14') && readme.includes('nuke.wav') && readme.includes('NUKE_VS/FS') && readme.includes('Wilson') && readme.includes('toroidal') && readme.includes('AudioFx.nuke()'), 'README documents Nuke + animation research');
   assert.ok(/156 weapons/.test(readme) && /155 crystals|155 crystal/.test(readme) && /1\/155/.test(readme), 'README counts updated');

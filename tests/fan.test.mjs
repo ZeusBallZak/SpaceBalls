@@ -617,13 +617,6 @@ test('wiring: Fan registration, handheld fan geometry + first-person shader, spi
   const loader = read('tests/loader.test.mjs');
   assert.ok(loader.includes('171 pre-calculated') && loader.includes('files.length, 171') && loader.includes('voiceBuffers.size, 156'), 'loader counts updated to 171 assets / 156 voice lines');
 
-  const html = read('index.html');
-  assert.ok(/156<\/b> weapons/.test(html) && /156-weapon arsenal/.test(html), 'landing page shows 156 weapons');
-  assert.ok(html.includes('Hunt crystals for 155 powerups'), 'landing page shows 47 powerups');
-  assert.ok(html.includes('a Fan that you hold'), 'landing copy describes the held Fan');
-  const landing = html.slice(html.indexOf('id="landing"'), html.indexOf('id="xr-overlay"'));
-  assert.ok(!/\bcm\b|centimet/i.test(landing), 'no cm / centimetre text on the landing page');
-
   const readme = read('README.md');
   assert.ok(readme.includes('**Fan**') && readme.includes('held fan') && readme.includes('FAN_SPIN_MAX = 72') && readme.includes('FAN_PUSH_ACCEL = 9.5') && readme.includes('pushed back') && readme.includes('spaceships'), 'README documents the held Fan and its wind push');
   assert.ok(/156 weapons/.test(readme) && /155 crystals|155 crystal/.test(readme) && /1\/155/.test(readme), 'README counts updated');

@@ -518,13 +518,6 @@ test('wiring: Power Spray registration, water droplets, clean callbacks, planet/
   const loader = read('tests/loader.test.mjs');
   assert.ok(loader.includes('171 pre-calculated') && loader.includes('files.length, 171') && loader.includes('voiceBuffers.size, 156'), 'loader counts updated to 171 assets / 156 voice lines');
 
-  const html = read('index.html');
-  assert.ok(/156<\/b> weapons/.test(html) && /156-weapon arsenal/.test(html), 'landing page shows 156 weapons');
-  assert.ok(html.includes('Hunt crystals for 155 powerups'), 'landing page shows 155 powerups');
-  assert.ok(html.includes('a Power Spray high-pressure water gun that washes planets clean of their stripes and spaceships clean of their rust'), 'landing copy describes Power Spray cleaning stripes + rust');
-  const landing = html.slice(html.indexOf('id="landing"'), html.indexOf('id="xr-overlay"'));
-  assert.ok(!/\bcm\b|centimet/i.test(landing), 'no cm / centimetre text on the landing page');
-
   const readme = read('README.md');
   assert.ok(readme.includes('**Power Spray**') && readme.includes('high-pressure water') && readme.includes('POWER_SPRAY_CLEAN_PER_HIT = 0.12') && readme.includes('rust') && readme.includes('stripes') && readme.includes('uClean'), 'README documents Power Spray cleaning stripes + rust via uClean');
   assert.ok(/156 weapons/.test(readme) && /155 crystals|155 crystal/.test(readme) && /1\/155/.test(readme), 'README counts updated');

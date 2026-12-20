@@ -530,14 +530,6 @@ test('wiring: Sinewavenator registration, sine-wave projectile + green circle tr
   const loader = read('tests/loader.test.mjs');
   assert.ok(loader.includes('171 pre-calculated') && loader.includes('files.length, 171') && loader.includes('voiceBuffers.size, 156'), 'loader counts updated to 171 assets / 156 voice lines');
 
-  const html = read('index.html');
-  assert.ok(/156<\/b> weapons/.test(html) && /156-weapon arsenal/.test(html), 'landing page shows 156 weapons');
-  assert.ok(html.includes('Hunt crystals for 155 powerups'), 'landing page shows 45 powerups');
-  assert.ok(html.includes('a Sinewavenator whose projectiles weave in a sine wave and leave green circles'), 'landing copy describes Sinewavenator');
-  assert.ok(html.includes('a Super Shotgun that fires 4 shotgun shots for a single ammo'), 'landing copy describes Super Shotgun');
-  const landing = html.slice(html.indexOf('id="landing"'), html.indexOf('id="xr-overlay"'));
-  assert.ok(!/\bcm\b|centimet/i.test(landing), 'no cm / centimetre text on the landing page');
-
   const readme = read('README.md');
   assert.ok(readme.includes('**Sinewavenator**') && readme.includes('SINEWAVENATOR_AMPLITUDE = 0.28') && readme.includes('SINEWAVENATOR_WAVELENGTH = 1.1') && readme.includes('green circle') && readme.includes('12 ammo'), 'README documents Sinewavenator (sine wave + green circles + 12 ammo)');
   assert.ok(/156 weapons/.test(readme) && /155 crystals|155 crystal/.test(readme) && /1\/155/.test(readme), 'README counts updated');

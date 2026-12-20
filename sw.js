@@ -14,7 +14,7 @@
 //
 // BUMP CACHE_VERSION on every deploy so old caches are purged.
 const CACHE_PREFIX = 'spaceballs-';
-const CACHE_VERSION = 'v2.1.0-2';
+const CACHE_VERSION = 'v2.1.0-3';
 const CACHE_NAME = CACHE_PREFIX + CACHE_VERSION;
 
 const SHELL = [
@@ -26,7 +26,7 @@ const SHELL = [
   './src/effects.js', './src/env-map.js', './src/explosions.js', './src/ext_animals.js', './src/ext_objects.js', './src/ext_plants.js',
   './src/ext_render.js', './src/ext_shaders.js', './src/extended.js', './src/extended_defs.js', './src/extended_update.js', './src/extended_world.js',
   './src/fan.js', './src/fireball.js', './src/flames.js', './src/fracture.js', './src/game.js', './src/gamepad.js',
-  './src/geometry.js', './src/gl.js', './src/glitch.js', './src/imploder.js', './src/kitty.js', './src/landing.js',
+  './src/geometry.js', './src/gl.js', './src/glitch.js', './src/imploder.js', './src/kitty.js',
   './src/lightning.js', './src/loader.js', './src/main.js', './src/math.js', './src/misterfreeze.js', './src/music.js',
   './src/nuke.js', './src/ooocolors.js', './src/planet-orientation.js', './src/powerspray.js', './src/projectiles.js', './src/proteinbar.js',
   './src/quadlaser.js', './src/rift.js', './src/rng.js', './src/roboto.js', './src/roodooken.js', './src/room-map.js',

@@ -528,8 +528,6 @@ test('flamethrower + flame sprite wiring in scene, shaders, main and audio', () 
   const gameSrc = fs.readFileSync(path.join(root, 'src', 'game.js'), 'utf8');
   assert.ok(gameSrc.includes('fireFlamethrower(') && gameSrc.includes("this.audio.flame()"), 'game plays the flamethrower sound');
   assert.ok(gameSrc.includes('ignitePlanet(') && gameSrc.includes('igniteShip('), 'ignition helpers exist');
-  const html = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
-  assert.ok(html.includes('flamethrower'), 'landing page mentions the flamethrower');
   const check = fs.readFileSync(path.join(root, 'tests', 'shader-check.html'), 'utf8');
   assert.ok(check.includes("check('fireball-flame-sprites', FIREBALL_VS, FIREBALL_FS)"), 'shader-check compiles the billboard sprite shader');
 });

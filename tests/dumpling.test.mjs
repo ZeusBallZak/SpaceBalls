@@ -751,13 +751,6 @@ test('wiring: Dumpling registration, makeover methods, geometry + shaders + scen
   const loader = read('tests/loader.test.mjs');
   assert.ok(loader.includes('171 pre-calculated') && loader.includes('files.length, 171') && loader.includes('voiceBuffers.size, 156'), 'loader counts updated to 171 assets / 156 voice lines');
 
-  const html = read('index.html');
-  assert.ok(/156<\/b> weapons/.test(html) && /156-weapon arsenal/.test(html), 'landing page shows 156 weapons');
-  assert.ok(html.includes('Hunt crystals for 155 powerups'), 'landing page shows 155 powerups');
-  assert.ok(html.includes('a Dumpling that turns every planet and spaceship into a dumpling and fires bouncing dumplings that knock planets around like basketballs'), 'landing copy describes the Dumpling makeover + bouncing dumplings');
-  const landing = html.slice(html.indexOf('id="landing"'), html.indexOf('id="xr-overlay"'));
-  assert.ok(!/\bcm\b|centimet/i.test(landing), 'no cm / centimetre text on the landing page');
-
   const readme = read('README.md');
   assert.ok(readme.includes('**Dumpling**') && readme.includes('pleated') && readme.includes('DUMPLING_DURATION = 20') && readme.includes('turns every planet and spaceship into a dumpling') && readme.includes('dumpling.wav') && readme.includes('DUMPLING_VS/FS') && readme.includes('dumplingBounce'), 'README documents Dumpling');
   assert.ok(/156 weapons/.test(readme) && /155 crystals|155 crystal/.test(readme) && /1\/155/.test(readme), 'README counts updated');

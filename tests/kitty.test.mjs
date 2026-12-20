@@ -598,10 +598,6 @@ test('scene renders kitty planets with the env-mapped anime cat shader; game/aud
   assert.ok(kittySrc.includes('export const KITTY_DURATION = 20.0') && kittySrc.includes('export const KITTY_TILE_REDUCTION = 3') && kittySrc.includes('export const KITTY_TILES_X = 4.0 / KITTY_TILE_REDUCTION') && kittySrc.includes('export const KITTY_TILES_Y = 2.0 / KITTY_TILE_REDUCTION'), 'kitty constants: 20 s duration + 3x less tiling');
   const shaderCheck = read('tests/shader-check.html');
   assert.ok(shaderCheck.includes('KITTY_VS') && shaderCheck.includes('KITTY_FS') && shaderCheck.includes("check('kitty-planet'"));
-  const html = read('index.html');
-  assert.ok(/156<\/b> weapons/.test(html) && /156-weapon arsenal/.test(html), 'landing page shows 156 weapons');
-  assert.ok(/20-second Kitty makeover/.test(html) && /differently colored metallic anime cat-head world/.test(html), 'landing copy describes the 20-second Kitty makeover');
-  assert.ok(/20-second metallic anime-cat Kitty makeover/.test(html), 'feature card mentions the 20-second Kitty');
   const readme = read('README.md');
   assert.ok(readme.includes('**Kitty**') && readme.includes('KITTY_DURATION = 20.0') && readme.includes('KITTY_TILE_REDUCTION = 3') && readme.includes('vec2(4.0 / 3.0, 2.0 / 3.0)') && readme.includes('KITTY_VS') && readme.includes('anime cat'), 'README documents the 20 s Kitty + 3x larger cat tiles');
   assert.ok(read('package.json').includes('node tests/kitty.test.mjs'), 'test script runs the Kitty tests');

@@ -413,8 +413,6 @@ test('scene renders animated lightning ribbon bolts + electrified halos and main
   assert.ok(game.includes('nearestUnvisitedPlanet(') && game.includes('spawnLightningArc('));
   const shaderCheck = read('tests/shader-check.html');
   assert.ok(shaderCheck.includes('LIGHTNING_VS') && shaderCheck.includes('LIGHTNING_FS') && shaderCheck.includes("check('lightning-bolt-ribbon'"), 'shader-check compiles lightning shader');
-  const html = read('index.html');
-  assert.ok(/chain-lightning/i.test(html), 'landing page mentions lightning');
   assert.ok(read('README.md').includes('Lightning'), 'README documents the Lightning weapon');
 });
 

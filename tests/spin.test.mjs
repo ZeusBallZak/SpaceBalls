@@ -805,10 +805,6 @@ test('scene draws spin vortex bolts + squashing auras and squashes planets/ships
   assert.ok(audio.includes('spin()') && audio.includes('spinPop()') && audio.includes("spin: 'audio/voice/spin.wav'"));
   const shaderCheck = read('tests/shader-check.html');
   assert.ok(shaderCheck.includes('SPIN_VS') && shaderCheck.includes('SPIN_FS') && shaderCheck.includes("check('spin-vortex'"), 'shader-check covers spin-vortex');
-  const html = read('index.html');
-  assert.ok(/156<\/b> weapons/.test(html) && /156-weapon arsenal/.test(html), 'landing page shows 156 weapons');
-  assert.ok(/a Spin that spins a planet or spaceship faster and faster until it flattens into a disc and pops into particles/.test(html), 'landing copy describes Spin');
-  assert.ok(/a space-flattening Spin/.test(html), 'feature card mentions Spin');
   const readme = read('README.md');
   assert.ok(readme.includes('**Spin**') && readme.includes('SPIN_VS') && readme.includes('flattens into a disc') && readme.includes('faster and faster'), 'README documents Spin');
   assert.ok(read('package.json').includes('node tests/spin.test.mjs'), 'test script runs the Spin tests');

@@ -547,8 +547,6 @@ test('scene renders planet mushrooms and flying toadstools with the red-spot sha
   assert.ok(orientSrc.includes('export function planetOrientationMatrix(planet)') && orientSrc.includes('m4rotY(spin)') && orientSrc.includes('m4rotX(glitchRX)') && orientSrc.includes('m4rotZ(danceRoll)') && orientSrc.includes('m4scale(1, squash, 1)') && orientSrc.includes('m4rotY(extraSpin)'), 'shared orientation matches planetModel (spin, tilt, glitch, dance, Spin squash)');
   const shaderCheck = read('tests/shader-check.html');
   assert.ok(shaderCheck.includes('MUSHROOM_VS') && shaderCheck.includes('MUSHROOM_FS') && shaderCheck.includes("check('mushroom-red-spots'"), 'shader-check compiles the mushroom shader');
-  const html = read('index.html');
-  assert.ok(/mushroom/i.test(html), 'landing page mentions the mushroom');
   const readme = read('README.md');
   assert.ok(readme.includes('Mushroom') && readme.includes('object space') && readme.includes('spin with the planet'), 'README documents the mushroom attachment + spinning with the planet');
 });

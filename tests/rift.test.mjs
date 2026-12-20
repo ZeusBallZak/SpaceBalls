@@ -747,10 +747,6 @@ test('scene draws the camera-facing black-and-purple tear + bolts, shrinks plane
   assert.ok(audio.includes('rift()') && audio.includes('riftSwallow()') && audio.includes("rift: 'audio/voice/rift.wav'"));
   const shaderCheck = read('tests/shader-check.html');
   assert.ok(shaderCheck.includes('RIFT_VS') && shaderCheck.includes('RIFT_FS') && shaderCheck.includes("check('rift-tear'"));
-  const html = read('index.html');
-  assert.ok(/156<\/b> weapons/.test(html) && /156-weapon arsenal/.test(html), 'landing page shows 156 weapons');
-  assert.ok(/Rift that tears a jagged black-and-purple hole in space/.test(html) && /swallows planets and spaceships into its shrinking void/.test(html), 'landing copy describes Rift');
-  assert.ok(/space-swallowing Rift/.test(html), 'feature card mentions Rift');
   const readme = read('README.md');
   assert.ok(readme.includes('**Rift**') && readme.includes('RIFT_VS') && readme.includes('black-and-purple') && readme.includes('RIFT_SIZE = 1.24') && readme.includes('twice as big') && readme.includes('3 shots (3 ammo)'), 'README documents the twice-as-big 3-shot Rift');
   assert.ok(read('package.json').includes('node tests/rift.test.mjs'), 'test script runs the Rift tests');

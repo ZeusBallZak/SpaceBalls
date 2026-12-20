@@ -595,9 +595,6 @@ test('scene renders metal chain links + spear head; main passes spears in both v
   assert.ok(proj.includes('spawnComeOverHereSpear(') && proj.includes('updateComeOverHere(') && proj.includes('this.comeOverHereSpears'), 'projectile system');
   const audio = read('src/audio.js');
   assert.ok(audio.includes('comeoverhere()') && audio.includes('comeoverhereGrab()') && audio.includes("comeoverhere: 'audio/voice/comeoverhere.wav'"));
-  const html = read('index.html');
-  assert.ok(/156<\/b> weapons/.test(html) && /156-weapon arsenal/.test(html), 'landing page shows 156 weapons');
-  assert.ok(/Come Over Here spear-chain/.test(html) && /reels planets and spaceships in to explode at your feet/.test(html), 'landing copy describes Come Over Here');
   const readme = read('README.md');
   assert.ok(readme.includes('**Come Over Here**') && readme.includes('COMEOVERHERE'), 'README documents Come Over Here');
   assert.ok(read('package.json').includes('node tests/comeoverhere.test.mjs'), 'test script runs the Come Over Here tests');

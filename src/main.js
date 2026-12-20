@@ -1,5 +1,6 @@
 // SpaceBalls — WebXR mixed-reality planet shooter.
-// Entry point: landing UI, XR session loop, desktop preview.
+// Entry point: launch gate, direct mixed-reality XR session loop (no landing
+// page), dormant desktop preview behind DESKTOP_PREVIEW_ENABLED = false.
 
 import { createRng } from './rng.js';
 import { clamp, m4perspective, m4lookAt, m4invert, m4mul } from './math.js';
@@ -40,7 +41,6 @@ const canvas = $('gl');
 const DESKTOP_PREVIEW_ENABLED = false;
 
 const ui = {
-  landing: $('landing'),
   launchGate: $('launch-gate'),
   crosshair: $('crosshair'),
   btnXr: $('btn-xr'),
@@ -86,7 +86,6 @@ function showFatal(message) {
   showError(message);
   ui.btnXr.disabled = true;
   if (ui.launchGate) ui.launchGate.classList.remove('hidden');
-  if (ui.landing) ui.landing.classList.add('hidden');
 }
 
 // Create the WebGL2 context with XR compatibility requested up-front.
@@ -266,9 +265,9 @@ function initApp(gl) {
     if (app.mode === 'xr' && app.session && app.session.inputSources) {
       if (pollXRControllersForCycle(app.session.inputSources, xrCycleState)) cycle = true;
     }
-    // Only switch weapons during live gameplay (not on the landing page or
-    // behind the loading overlay).
-    if (cycle && app.mode !== 'landing' && !app.loading) {
+    // Only switch weapons during live gameplay (not while the launch gate is
+    // showing or behind the loading overlay).
+    if (cycle && app.mode !== 'gate' && !app.loading) {
       cycleWeaponFromController();
       return true;
     }
@@ -276,7 +275,7 @@ function initApp(gl) {
   }
 
   const app = {
-    mode: 'landing', // 'landing' (launch gate visible) | 'xr' | 'desktop' (disabled)
+    mode: 'gate', // 'gate' (idle, launch gate visible) | 'xr' | 'desktop' (disabled)
     session: null,
     layer: null,
     xrCtrl: null,
@@ -930,7 +929,6 @@ function initApp(gl) {
       app.starRegenVersion = game.starRegenVersion;
 
       ui.launchGate.classList.add('hidden');
-      ui.landing.classList.add('hidden');
       ui.desktopHud.classList.add('hidden');
       ui.crosshair.classList.add('hidden');
       ui.xrOverlay.classList.remove('hidden');
@@ -952,7 +950,7 @@ function initApp(gl) {
           /* ignore */
         }
       }
-      app.mode = 'landing';
+      app.mode = 'gate';
       app.xrCtrl = null;
       app.session = null;
       app.layer = null;
@@ -1015,7 +1013,7 @@ function initApp(gl) {
   }
 
   function cleanupXR() {
-    app.mode = 'landing';
+    app.mode = 'gate';
     app.xrStarting = false;
     xrPaused = false;
     xrWasRunningMusic = false;
@@ -1079,7 +1077,7 @@ function initApp(gl) {
     hideError();
     desktopMusicPaused = false;
     app.mode = 'desktop';
-    ui.landing.classList.add('hidden');
+    ui.launchGate.classList.add('hidden');
     ui.xrOverlay.classList.add('hidden');
     ui.desktopHud.classList.remove('hidden');
     ui.crosshair.classList.remove('hidden');
@@ -1129,7 +1127,7 @@ function initApp(gl) {
   function exitDesktop() {
     if (app.mode !== 'desktop') return;
     desktopMusicPaused = false;
-    app.mode = 'landing';
+    app.mode = 'gate';
     endLoading('desktop');
     music.stop();
     cancelAnimationFrame(desktop.raf);
@@ -1353,8 +1351,8 @@ function initApp(gl) {
   // Desktop-preview testing shortcut: right-click cycles to the next weapon
   // through the same helper as the gamepad / XR "A" button. Suppress the
   // browser context menu in the desktop preview so right-click reaches the
-  // game; works whether or not the pointer is locked, and is ignored on the
-  // landing page or while the loading overlay is up.
+  // game; works whether or not the pointer is locked, and is ignored while the
+  // launch gate is showing or the loading overlay is up.
   canvas.addEventListener('contextmenu', (e) => {
     if (app.mode === 'desktop') e.preventDefault();
   });
@@ -1406,7 +1404,7 @@ function initApp(gl) {
         desktop.keys.add(k);
         e.preventDefault();
       }
-    } else if (app.mode === 'landing' && k === 'enter' && !ui.btnXr.disabled) {
+    } else if (app.mode === 'gate' && k === 'enter' && !ui.btnXr.disabled) {
       ui.btnXr.click();
     }
   });
@@ -1472,16 +1470,17 @@ function initApp(gl) {
   }
 
   // ------------------------------------------------ launch gate & offline ---
-  // The intro/marketing landing screen is disabled: SpaceBalls launches
-  // straight into immersive-ar mixed reality right after page load (as
-  // required for immersive apps on the Meta Horizon Store; the app-icon tap
-  // counts as the user gesture in the store PWA). The compact launch gate is
-  // only shown while starting, when mixed reality cannot start, or after the
-  // player exits the session.
+  // There is no landing/intro page: #launch-gate is the only 2D screen and is
+  // shown while starting, when mixed reality cannot start, or after the player
+  // exits the session. In a store-installed WebXR PWA (Meta Horizon Store
+  // TWA: `window.getDigitalGoodsService` is exposed) SpaceBalls launches
+  // straight into immersive-ar mixed reality right after page load — Meta's
+  // WebXR PWA guide; the app-icon tap counts as the user activation. In a
+  // regular browser tab with immersive-ar support the gate offers Enter Mixed
+  // Reality (the tap supplies the user activation requestSession needs).
   function showLaunchGate(status) {
     if (status !== undefined) ui.supportMsg.textContent = status;
     ui.launchGate.classList.remove('hidden');
-    ui.landing.classList.add('hidden');
   }
 
   // Offline notice (VRC.Functional.7): the shell, audio and textures are
@@ -1493,6 +1492,14 @@ function initApp(gl) {
   }
 
   let launchPending = false;
+
+  // Store-installed PWA detection (Meta WebXR PWA guide): the Digital Goods
+  // service is only exposed to PWAs installed from the Meta Horizon Store.
+  // Desktop Chromium can expose it as well, so callers also require
+  // immersive-ar support.
+  function isStoreInstalledPwa() {
+    return typeof window.getDigitalGoodsService === 'function';
+  }
 
   // Starts the mixed-reality session immediately (no landing-page tap).
   function launchIntoMR() {
@@ -1513,7 +1520,7 @@ function initApp(gl) {
   window.addEventListener('online', () => {
     if (launchPending) {
       launchIntoMR();
-    } else if (app.mode === 'landing' && !ui.errorMsg.classList.contains('hidden')) {
+    } else if (app.mode === 'gate' && !ui.errorMsg.classList.contains('hidden')) {
       hideError();
     }
   });
@@ -1534,8 +1541,15 @@ function initApp(gl) {
       showLaunchGate('No mixed-reality headset detected. Open SpaceBalls in Meta Quest Browser on Meta Quest 3 / 3S.');
       return;
     }
-    // Headset with immersive-ar support: go straight into mixed reality.
-    launchIntoMR();
+    if (isStoreInstalledPwa()) {
+      // Store-installed WebXR PWA: straight into mixed reality on launch.
+      launchIntoMR();
+      return;
+    }
+    // Regular browser tab on a headset: ask for a tap so requestSession gets
+    // its user activation (the gate is the only 2D screen; there is no landing page).
+    showLaunchGate('Ready for mixed reality. Tap Enter Mixed Reality to start.');
+    ui.btnXr.disabled = false;
   })();
 
   // ------------------------------------------------------- service worker ---

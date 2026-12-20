@@ -396,8 +396,6 @@ test('fart weapon is wired into game, audio loader, landing page and README', ()
   assert.ok(audio.includes('this.loadFarts()') && audio.includes('fartBuffers'));
   assert.ok(audio.includes("fart: 'audio/voice/fart.wav'"));
   assert.ok(read('scripts/generate-voice.ps1').includes('"fart"'));
-  const html = read('index.html');
-  assert.ok(/fart/i.test(html), 'landing page mentions the fart weapon');
   const readme = read('README.md');
   assert.ok(/Fart/i.test(readme) && readme.includes('fart1.wav'), 'README documents the Fart weapon + sound files');
   assert.ok(fs.existsSync(path.join(root, 'audio', 'voice', 'fart.wav')));

@@ -697,10 +697,6 @@ test('scene draws camera-facing sky beams (buildAscensionQuads + ASCENSION_VS/FS
   assert.ok(audio.includes('ascension() {') && audio.includes('ascensionGone() {') && audio.includes("ascension: 'audio/voice/ascension.wav'"), 'audio synths + voice line');
   const shaderCheck = read('tests/shader-check.html');
   assert.ok(shaderCheck.includes('ASCENSION_VS') && shaderCheck.includes('ASCENSION_FS') && shaderCheck.includes("check('ascension-beam'"), 'shader-check covers ascension-beam');
-  const html = read('index.html');
-  assert.ok(/156<\/b> weapons/.test(html) && /156-weapon arsenal/.test(html), 'landing page shows 156 weapons');
-  assert.ok(html.includes('an Ascension where light beams from the sky make every planet float up and vanish above the ceiling'), 'landing copy describes Ascension');
-  assert.ok(html.includes('a sky-beam Ascension'), 'feature card mentions Ascension');
   const readme = read('README.md');
   assert.ok(readme.includes('**Ascension**') && readme.includes('ASCENSION_VS') && readme.includes('light beam') && readme.includes('above the ceiling'), 'README documents Ascension');
   assert.ok(read('package.json').includes('node tests/ascension.test.mjs'), 'test script runs the Ascension tests');

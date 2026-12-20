@@ -389,12 +389,6 @@ test('wiring: scene draws the full-screen ooo-colors-filter pass (hue/intensity/
   const shaders = read('src/shaders.js');
   assert.ok(shaders.includes('export const OOOCOLORS_VS') && shaders.includes('export const OOOCOLORS_FS') && shaders.includes('vec3 hsv2rgb(vec3 c)'));
 
-  const html = read('index.html');
-  assert.ok(/156<\/b> weapons/.test(html) && /156-weapon arsenal/.test(html), 'landing page shows 156 weapons');
-  assert.ok(html.includes('Hunt crystals for 155 powerups'), 'landing page shows 41 powerups');
-  assert.ok(html.includes('an Ooo the colors filter that washes the whole view in a 10-second animated rainbow hue cycle'), 'landing copy describes Ooo the colors');
-  assert.ok(html.includes('an Ooo the colors 10-second rainbow hue filter'), 'feature card mentions Ooo the colors');
-
   const readme = read('README.md');
   assert.ok(readme.includes('**Ooo the colors**') && readme.includes('OOO_COLORS_DURATION = 10.0') && readme.includes('OOO_COLORS_HUE_RATE') && readme.includes('OOO_COLORS_MAX_ALPHA') && readme.includes('OOOCOLORS_VS') && readme.includes('OOOCOLORS_FS') && readme.includes('hsv2rgb'), 'README documents Ooo the colors');
   assert.ok(read('package.json').includes('node tests/ooocolors.test.mjs'), 'test script runs the Ooo the colors tests');

@@ -455,8 +455,6 @@ test('scene renders the Beer-labeled bottle and glass shards; main passes them i
   assert.ok(audio.includes('beerThrow()') && audio.includes('beerShatter()') && audio.includes("beer: 'audio/voice/beer.wav'"));
   const shaderCheck = read('tests/shader-check.html');
   assert.ok(shaderCheck.includes('BOTTLE_VS') && shaderCheck.includes('GLASS_VS') && shaderCheck.includes("check('beer-bottle-label'") && shaderCheck.includes("check('glass-shards'"));
-  const html = read('index.html');
-  assert.ok(/beer bottle/i.test(html) && /beer bottles/i.test(html), 'landing page mentions the beer bottle');
   assert.ok(read('README.md').includes('Beer Bottle'), 'README documents the Beer Bottle');
 });
 
