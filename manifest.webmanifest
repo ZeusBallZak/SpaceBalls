@@ -2,7 +2,7 @@
   "name": "SpaceBalls",
   "short_name": "SpaceBalls",
   "id": "./",
-  "start_url": "./?pwa=1",
+  "start_url": "./",
   "scope": "./",
   "display": "standalone",
   "orientation": "landscape",

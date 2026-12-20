@@ -34,11 +34,16 @@ import { XRSessionController, isImmersiveARSupported } from './xr.js';
 const $ = (id) => document.getElementById(id);
 
 const canvas = $('gl');
+// Desktop preview mode is disabled: SpaceBalls launches straight into mixed
+// reality only (Meta Horizon Store requirement for immersive apps). The
+// desktop preview code below is kept dormant behind this flag.
+const DESKTOP_PREVIEW_ENABLED = false;
+
 const ui = {
   landing: $('landing'),
+  launchGate: $('launch-gate'),
   crosshair: $('crosshair'),
   btnXr: $('btn-xr'),
-  btnPreview: $('btn-preview'),
   supportMsg: $('support-msg'),
   errorMsg: $('error-msg'),
   xrOverlay: $('xr-overlay'),
@@ -53,7 +58,6 @@ const ui = {
   deskDestroyed: $('desk-destroyed'),
   deskWeapon: $('desk-weapon'),
   deskLoading: $('desk-loading'),
-  btnLeavePreview: $('btn-leave-preview'),
 };
 
 function rgbaCss(color, alpha = 1) {
@@ -81,7 +85,8 @@ function showFatal(message) {
   ui.supportMsg.textContent = '';
   showError(message);
   ui.btnXr.disabled = true;
-  ui.btnPreview.disabled = true;
+  if (ui.launchGate) ui.launchGate.classList.remove('hidden');
+  if (ui.landing) ui.landing.classList.add('hidden');
 }
 
 // Create the WebGL2 context with XR compatibility requested up-front.
@@ -271,8 +276,7 @@ function initApp(gl) {
   }
 
   const app = {
-    mode: 'landing', // 'landing' | 'xr' | 'desktop'
-    pwaLaunch: false, // launched from the store-installed WebXR PWA / ?pwa=1
+    mode: 'landing', // 'landing' (launch gate visible) | 'xr' | 'desktop' (disabled)
     session: null,
     layer: null,
     xrCtrl: null,
@@ -925,6 +929,7 @@ function initApp(gl) {
       app.starFade = 1;
       app.starRegenVersion = game.starRegenVersion;
 
+      ui.launchGate.classList.add('hidden');
       ui.landing.classList.add('hidden');
       ui.desktopHud.classList.add('hidden');
       ui.crosshair.classList.add('hidden');
@@ -958,25 +963,19 @@ function initApp(gl) {
       document.body.classList.remove('in-xr');
       ui.xrOverlay.classList.add('hidden');
       ui.desktopHud.classList.add('hidden');
-      ui.landing.classList.remove('hidden');
-      if (app.pwaLaunch) {
-        // Store-installed PWA: plain user-facing copy, no developer hints.
-        showError(
-          'SpaceBalls could not start the mixed-reality session.\n' +
-            'Make sure mixed reality is available on your headset, then try again.'
-        );
-      } else {
-        const detail = err && err.message ? String(err.message) : String(err);
-        const devTip = isLocalDevHost()
-          ? ' On Quest you can also use `adb reverse tcp:8080 tcp:8080` and open http://localhost:8080.'
-          : '';
-        showError(
-          'Could not start the mixed-reality session.\n' +
-            detail +
-            '\n\nMake sure you are on Meta Quest 3 / 3S in Meta Quest Browser over HTTPS, that camera and spatial permissions are allowed, and try again.' +
-            devTip
-        );
-      }
+      showLaunchGate('Starting mixed reality failed.');
+      ui.btnXr.disabled = false; // allow a retry (e.g. after granting permissions)
+      // User-facing copy everywhere; technical detail + local dev tip only on
+      // localhost dev hosts.
+      const detail = err && err.message ? String(err.message) : String(err);
+      const devInfo = isLocalDevHost()
+        ? '\n' + detail + '\nOn Quest you can also use `adb reverse tcp:8080 tcp:8080` and open http://localhost:8080.'
+        : '';
+      showError(
+        'SpaceBalls could not start the mixed-reality session.\n' +
+          'Make sure mixed reality is available on your headset, then try again.' +
+          devInfo
+      );
     }
   }
 
@@ -1011,8 +1010,8 @@ function initApp(gl) {
     xrPaused = false;
     xrWasRunningMusic = false;
     cleanupXR();
-    ui.landing.classList.remove('hidden');
-    ui.supportMsg.textContent = 'Mixed-reality session ended. Ready to launch again.';
+    showLaunchGate('Mixed-reality session ended. Tap Enter Mixed Reality to jump back in.');
+    ui.btnXr.disabled = false;
   }
 
   function cleanupXR() {
@@ -1073,6 +1072,9 @@ function initApp(gl) {
   }
 
   function startDesktop() {
+    // Desktop preview is disabled: SpaceBalls launches straight into mixed
+    // reality only (Meta Horizon Store requirement for immersive apps).
+    if (!DESKTOP_PREVIEW_ENABLED) return;
     audio.unlock();
     hideError();
     desktopMusicPaused = false;
@@ -1136,7 +1138,7 @@ function initApp(gl) {
     desktop.firing = false;
     ui.desktopHud.classList.add('hidden');
     ui.crosshair.classList.add('hidden');
-    ui.landing.classList.remove('hidden');
+    showLaunchGate('Ready to launch again.');
     canvas.style.cursor = '';
 
     effects.reset();
@@ -1323,9 +1325,16 @@ function initApp(gl) {
 
   // ------------------------------------------------------------------ events ---
 
-  ui.btnXr.addEventListener('click', enterXR);
-  ui.btnPreview.addEventListener('click', startDesktop);
-  ui.btnLeavePreview.addEventListener('click', exitDesktop);
+  // Desktop preview entry points (Desktop Preview button / Leave preview) are
+  // removed and startDesktop() is disabled: direct mixed-reality launch only.
+  // The gate button retries / restarts the mixed-reality session.
+  ui.btnXr.addEventListener('click', () => {
+    if (app.mode === 'xr' || app.xrStarting) return;
+    hideError();
+    ui.btnXr.disabled = true;
+    showLaunchGate('Starting mixed reality…');
+    enterXR();
+  });
   ui.btnExit.addEventListener('click', () => {
     if (app.xrCtrl) app.xrCtrl.end();
   });
@@ -1398,7 +1407,7 @@ function initApp(gl) {
         e.preventDefault();
       }
     } else if (app.mode === 'landing' && k === 'enter' && !ui.btnXr.disabled) {
-      enterXR();
+      ui.btnXr.click();
     }
   });
 
@@ -1450,7 +1459,7 @@ function initApp(gl) {
             a.rel = 'noopener';
             ui.supportMsg.append(a);
           });
-          ui.supportMsg.append('. Accept the certificate warning once — Desktop Preview works here too.');
+          ui.supportMsg.append('. Accept the certificate warning once.');
           return;
         }
       }
@@ -1459,14 +1468,20 @@ function initApp(gl) {
     }
     ui.supportMsg.textContent =
       base +
-      'Serve this folder over HTTPS (npm start also serves https://<your-ip>:8443), or on Quest run `adb reverse tcp:8080 tcp:8080` and open http://localhost:8080. Desktop Preview works either way.';
+      'Serve this folder over HTTPS (npm start also serves https://<your-ip>:8443), or on Quest run `adb reverse tcp:8080 tcp:8080` and open http://localhost:8080.';
   }
 
-  // ------------------------------------------------ PWA launch & offline ---
-  // True inside a store-installed WebXR PWA (Meta Horizon Store TWA): the
-  // Digital Goods service is only exposed to PWAs installed from the store.
-  function isStoreInstalledPwa() {
-    return typeof window.getDigitalGoodsService === 'function';
+  // ------------------------------------------------ launch gate & offline ---
+  // The intro/marketing landing screen is disabled: SpaceBalls launches
+  // straight into immersive-ar mixed reality right after page load (as
+  // required for immersive apps on the Meta Horizon Store; the app-icon tap
+  // counts as the user gesture in the store PWA). The compact launch gate is
+  // only shown while starting, when mixed reality cannot start, or after the
+  // player exits the session.
+  function showLaunchGate(status) {
+    if (status !== undefined) ui.supportMsg.textContent = status;
+    ui.launchGate.classList.remove('hidden');
+    ui.landing.classList.add('hidden');
   }
 
   // Offline notice (VRC.Functional.7): the shell, audio and textures are
@@ -1477,66 +1492,50 @@ function initApp(gl) {
     );
   }
 
-  let pwaLaunchPending = false;
+  let launchPending = false;
 
-  // Store-installed PWA launch: Meta's WebXR PWA guide requires an immersive
-  // PWA to request its XR session right after page load with no 2D landing
-  // page — tapping the app icon counts as the user gesture. The manifest
-  // start_url (./?pwa=1) forces the same launch path for testing in a browser.
-  function launchFromPwa() {
-    app.pwaLaunch = true;
-    pwaLaunchPending = false;
+  // Starts the mixed-reality session immediately (no landing-page tap).
+  function launchIntoMR() {
+    launchPending = false;
     if (!navigator.onLine) {
-      pwaLaunchPending = true;
+      launchPending = true;
+      ui.btnXr.disabled = true;
+      showLaunchGate('Waiting for an internet connection…');
       showOfflineNotice();
       return;
     }
     hideError();
+    ui.btnXr.disabled = true; // no double taps while the session starts
+    showLaunchGate('Starting mixed reality…');
     enterXR();
   }
 
   window.addEventListener('online', () => {
-    if (pwaLaunchPending) {
-      launchFromPwa();
-    } else if (app.mode === 'landing') {
+    if (launchPending) {
+      launchIntoMR();
+    } else if (app.mode === 'landing' && !ui.errorMsg.classList.contains('hidden')) {
       hideError();
     }
   });
 
   (async () => {
-    let arOk = false;
+    // Branded splash/gate while checking support and starting the session.
+    showLaunchGate('Starting mixed reality…');
     if (!window.isSecureContext) {
       await showHttpsHint();
-    } else if (!navigator.xr) {
-      ui.supportMsg.textContent =
-        'Mixed reality needs a WebXR headset browser. Open this page in Meta Quest Browser on Meta Quest 3 / 3S — or use Desktop Preview below.';
-    } else {
-      arOk = await isImmersiveARSupported();
-      if (arOk) {
-        ui.supportMsg.textContent =
-          'Mixed-reality headset detected. Put on your headset, look around your room while it scans, and launch.';
-        ui.btnXr.disabled = false;
-      } else {
-        ui.supportMsg.textContent =
-          'No mixed-reality headset detected in this browser. Open this page in Meta Quest Browser on Meta Quest 3 / 3S — or use Desktop Preview below.';
-      }
-    }
-
-    const params = new URLSearchParams(location.search);
-    // Store-installed PWA: the Digital Goods service exists AND immersive-ar
-    // is supported (desktop Chromium can expose getDigitalGoodsService too, so
-    // never auto-launch without XR support). ?pwa=1 forces the path for tests.
-    const pwaLaunch = (isStoreInstalledPwa() && arOk) || params.get('pwa') === '1';
-    if (pwaLaunch) {
-      // Store-installed PWA / test launch: straight into immersive-ar, no
-      // landing page. Offline -> notice, then launch automatically when online.
-      launchFromPwa();
       return;
     }
-    if (!navigator.onLine) showOfflineNotice();
-    if (params.get('preview') === '1' || params.get('autostart') === 'preview') {
-      startDesktop();
+    if (!navigator.xr) {
+      showLaunchGate('Mixed reality needs a WebXR headset browser. Open SpaceBalls in Meta Quest Browser on Meta Quest 3 / 3S.');
+      return;
     }
+    const arOk = await isImmersiveARSupported();
+    if (!arOk) {
+      showLaunchGate('No mixed-reality headset detected. Open SpaceBalls in Meta Quest Browser on Meta Quest 3 / 3S.');
+      return;
+    }
+    // Headset with immersive-ar support: go straight into mixed reality.
+    launchIntoMR();
   })();
 
   // ------------------------------------------------------- service worker ---

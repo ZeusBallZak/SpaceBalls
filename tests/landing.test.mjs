@@ -86,9 +86,13 @@ test('landing.js draws layered stars, shooting stars, a ringed planet and pauses
 });
 
 test('landing layout stays responsive and keeps all functional hooks + weapon copy', () => {
-  for (const id of ['btn-xr', 'btn-preview', 'support-msg', 'error-msg']) {
-    assert.ok(html.includes(`id="${id}"`), `#${id} preserved`);
+  for (const id of ['btn-xr', 'support-msg', 'error-msg', 'launch-gate']) {
+    assert.ok(html.includes(`id="${id}"`), `#${id} preserved (launch gate)`);
   }
+  // Intro screen and desktop preview are disabled: the marketing landing is
+  // hidden by default and the compact #launch-gate handles direct MR launch.
+  assert.ok(/<section id="landing" class="landing hidden" aria-hidden="true" hidden>/.test(html), 'landing/intro is hidden by default');
+  assert.ok(!html.includes('btn-preview') && !html.includes('btn-leave-preview'), 'no desktop preview buttons');
   for (const phrase of ['Nuke', 'nuclear mushroom cloud', 'blinding flash, fireball, rising stem and rolling cap', 'Dumpling', 'turns every planet and spaceship into a dumpling', 'fires bouncing dumplings that knock planets around like basketballs', 'Charlie', 'bulldog', 'chases after planets', 'barks at them and makes them shake with fear and run away', 'Power Spray', 'high-pressure water gun', 'washes planets clean of their stripes', 'spaceships clean of their rust', 'Fan', 'blows planets, spaceships and other objects away', 'blades spin faster', 'Star Power', 'yellow, green or red sun', 'explode instantly', 'Super Shotgun', '4 shotgun shots for a single ammo', 'Sinewavenator', 'sine wave', 'green circles', 'Dual Lasers', 'two parallel laser bolts side by side', 'Quad Laser', 'four purple-white laser bolts in a square formation', 'bouncing banana', 'basketball', 'streaking comet', 'flamethrower', 'sticky bomb', 'watermelon', 'purple paint airbrush', 'gravity-well imploder', 'spore-spreading mushroom', 'chain-lightning bolt', 'shattering beer bottle', 'protein bar', 'Cupid', 'boomerang', 'flood', 'snowfall', 'rain shower', 'Kitty', 'Roodooken', 'Come Over Here', 'autumn Wind', 'Rift', 'Spin', 'Dance', 'Ascension', 'Sakura', 'Disco', 'Triple Missile', 'swimming fish and dolphins', 'Glitch', 'Mister Freeze', 'Buzz Swarm', 'Roboto', 'Cube World', 'Abundance', 'Annihilator']) {
     assert.ok(html.includes(phrase), `landing copy mentions ${phrase}`);
   }

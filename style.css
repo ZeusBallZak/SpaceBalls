@@ -19,6 +19,94 @@ body {
   display: none !important;
 }
 
+/* ------------------------------------------------------------ launch gate */
+/* Compact fallback/retry screen for direct mixed-reality launch: shown while
+   starting, when XR cannot start, or after the player exits the session. The
+   marketing intro (#landing) and desktop preview are disabled. */
+.launch-gate {
+  position: fixed;
+  inset: 0;
+  z-index: 30;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+  overflow-y: auto;
+  background:
+    radial-gradient(1000px 680px at 50% -8%, rgba(88, 48, 210, 0.52), transparent 64%),
+    radial-gradient(760px 520px at 88% 92%, rgba(24, 112, 224, 0.3), transparent 70%),
+    radial-gradient(620px 460px at 8% 86%, rgba(255, 74, 170, 0.16), transparent 70%),
+    #05030f;
+}
+
+.launch-card {
+  position: relative;
+  width: min(560px, 100%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  padding: 34px 30px 28px;
+  text-align: center;
+  border-radius: 24px;
+  border: 1px solid rgba(125, 118, 210, 0.36);
+  background: rgba(12, 9, 36, 0.84);
+  box-shadow: 0 24px 70px rgba(2, 1, 14, 0.72), 0 0 60px rgba(90, 70, 255, 0.2);
+  backdrop-filter: blur(10px);
+}
+
+.gate-icon {
+  width: 108px;
+  height: 108px;
+  border-radius: 24px;
+  background: #05030f url("icons/icon-512.png") center / cover no-repeat;
+  box-shadow: 0 0 34px rgba(110, 140, 255, 0.5), 0 10px 26px rgba(10, 6, 40, 0.72);
+}
+
+.gate-title {
+  margin: 4px 0 0;
+  font-size: clamp(30px, 6vw, 44px);
+  font-weight: 900;
+  letter-spacing: 0.14em;
+  line-height: 1.1;
+  background: linear-gradient(135deg, #cdf5ff 0%, #7fe6ff 30%, #9c8cff 64%, #ff7bd8 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+.gate-tagline {
+  margin: 0;
+  font-size: 12.5px;
+  letter-spacing: 0.22em;
+  text-transform: uppercase;
+  color: #9df4ff;
+}
+
+.launch-gate .support-msg,
+.launch-gate .gate-status {
+  margin: 6px 0 0;
+  color: #c9c5f0;
+  font-size: 14px;
+  line-height: 1.55;
+}
+
+.launch-gate .gate-error {
+  margin: 0;
+  max-width: 100%;
+}
+
+.launch-gate .gate-btn {
+  margin-top: 6px;
+}
+
+.gate-note {
+  margin: 4px 0 0;
+  font-size: 12px;
+  line-height: 1.55;
+  color: #8a86b8;
+}
+
 button {
   font-family: inherit;
 }

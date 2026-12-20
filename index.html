@@ -17,8 +17,26 @@
   <canvas id="gl" aria-label="SpaceBalls scene"></canvas>
   <div id="crosshair" class="crosshair hidden" aria-hidden="true"></div>
 
-  <!-- Landing / launcher -->
-  <section id="landing" class="landing">
+  <!-- Mixed-reality launch gate: SpaceBalls launches straight into WebXR
+       immersive-ar mixed reality (no intro screen, no desktop preview). This
+       compact gate is only shown while starting, or when mixed reality cannot
+       start / after the player exits the session, with a retry button. -->
+  <section id="launch-gate" class="launch-gate hidden" aria-live="polite">
+    <div class="launch-card">
+      <div class="gate-icon" aria-hidden="true"></div>
+      <h1 class="gate-title">SPACEBALLS</h1>
+      <p class="gate-tagline">Mixed Reality · Meta Quest 3 / 3S</p>
+      <p id="support-msg" class="support-msg gate-status">Starting mixed reality…</p>
+      <p id="error-msg" class="error-msg gate-error hidden" role="alert"></p>
+      <button id="btn-xr" class="btn primary gate-btn" type="button" disabled><span class="btn-orbit" aria-hidden="true"></span><span class="btn-label">Enter Mixed Reality</span></button>
+      <p class="gate-note">SpaceBalls runs in mixed reality on Meta Quest. Put on your headset and allow camera and spatial permissions when asked.</p>
+    </div>
+  </section>
+
+  <!-- Intro/marketing landing page: DISABLED (hidden, never shown). Kept in
+       the document as hidden reference markup for the game copy; the compact
+       #launch-gate above handles starting, errors and session end. -->
+  <section id="landing" class="landing hidden" aria-hidden="true" hidden>
     <!-- Procedural animated deep-space backdrop (stars, shooting stars, ringed planet) -->
     <canvas id="space-bg" class="space-bg" aria-hidden="true"></canvas>
     <div class="space-nebula" aria-hidden="true"></div>
@@ -165,15 +183,6 @@
         Step into a mixed-reality arcade where your real room becomes a living solar system. Blast planets to pieces, duel patrol spaceships, hunt drifting weapon crystals and unleash a 156-weapon arsenal — shotgun, a Super Shotgun that fires 4 shotgun shots for a single ammo, machine gun, Dual Lasers that fire two parallel laser bolts side by side with 100 ammo, a Quad Laser that fires four purple-white laser bolts in a square formation, a Sinewavenator whose projectiles weave in a sine wave and leave green circles, a Star Power that fires a giant glowing yellow, green or red sun that makes anything it hits explode instantly, a Fan that you hold and that blows planets, spaceships and other objects away as its blades spin faster, a Power Spray high-pressure water gun that washes planets clean of their stripes and spaceships clean of their rust, a Charlie the bulldog that chases after planets, barks at them and makes them shake with fear and run away, a Dumpling that turns every planet and spaceship into a dumpling and fires bouncing dumplings that knock planets around like basketballs, a Nuke that sets off a full nuclear mushroom cloud with a blinding flash, fireball, rising stem and rolling cap, homing missiles, a Triple Missile volley that launches three homing missiles in a tight circle formation, flamethrower, bouncing banana, streaking comet, bursting watermelon, chain-reaction sticky bomb, bouncy basketball, purple paint airbrush, gravity-well imploder, spore-spreading mushroom, chain-lightning bolt, harmless fart clouds, shattering beer bottle, three-bite protein bar that bathes the room in a blue filter, Cupid's love arrow that sends planets drifting together under floating hearts, a painted wooden boomerang that spins out in a wide loop and comes right back to you, a flood that fills the bottom half of the room with glossy ocean waves, swimming fish and dolphins, a slow 20-second snowfall and a 20-second rain shower, a 20-second Kitty makeover that turns every planet into a differently colored metallic anime cat-head world, a Roodooken electric fireball with a white core and electric-blue aura that knocks planets back on every hit and explodes them after 3 hits, a Scorpion-style Come Over Here spear-chain that reels planets and spaceships in to explode at your feet, an autumn Wind that blows leaves across the room from one direction for 20 seconds, a Rift that tears a jagged black-and-purple hole in space and swallows planets and spaceships into its shrinking void, a Spin that spins a planet or spaceship faster and faster until it flattens into a disc and pops into particles, a Dance that drops a synth drum and bass beat and gets every planet bouncing to it, an Ascension where light beams from the sky make every planet float up and vanish above the ceiling, a Sakura that grows a big cherry blossom tree with pink petals slowly drifting down, a 20-second Disco makeover that turns every planet into a spinning mirror-ball disco ball while coloured light cones sweep the room to a disco groove, a Glitch dart that turns a planet 90 degrees on a random axis and corrupts it with a glitching video filter, a Mister Freeze icy beam that freezes a planet or spaceship in place, grows icicles downward from its middle to its base and then shatters it into ice shards, a Buzz Swarm whose flock of bees flies to the target planet or spaceship, stings it until it turns lime green and explodes, a Roboto robot that enters from your left or right side, rockets to the target planet and punches it so it explodes, a Cube World makeover that morphs planets into cubes, an Abundance shower of gold coins with environment-map reflections that rain from the sky for 5 seconds, bounce off planets and pile up on the floor, an Ooo the colors filter that washes the whole view in a 10-second animated rainbow hue cycle, a Slow Motion field that makes time 10x slower for 20 seconds, and the one-burst Annihilator — while depth sensing hides everything behind your real walls, furniture and hands.
       </p>
 
-      <div class="launch-deck">
-        <div class="actions">
-          <button id="btn-xr" class="btn primary" disabled><span class="btn-orbit" aria-hidden="true"></span><span class="btn-label">Enter Mixed Reality</span></button>
-          <button id="btn-preview" class="btn ghost">Desktop Preview</button>
-        </div>
-        <p id="support-msg" class="support-msg">Checking headset support…</p>
-        <p id="error-msg" class="error-msg hidden" role="alert"></p>
-      </div>
-
       <div class="features">
         <div class="feature">
           <div class="feature-top"><span class="feature-num">01</span><span class="feature-tag">MIXED REALITY</span></div>
@@ -236,7 +245,7 @@
           </div>
           <div>
             <h3>Living ambience</h3>
-            <p>Drifting stars, ambient comets, evolving generative music and voiced weapon callouts — in a headset or Desktop Preview.</p>
+            <p>Drifting stars, ambient comets, evolving generative music and voiced weapon callouts — in a headset.</p>
           </div>
         </div>
       </div>
@@ -293,7 +302,6 @@
       <span id="desk-weapon" class="dhud-weapon hidden"></span>
     </div>
     <div class="dhud-badge">Desktop Preview · Simulation</div>
-    <button id="btn-leave-preview" class="dhud-leave" type="button">Leave preview</button>
     <div class="dhud-hint">WASD move · Click to lock mouse &amp; aim · Click / hold to fire · Right-click / Pad A: next weapon · M mute</div>
   </div>
 

@@ -46,8 +46,7 @@ await test('manifest.webmanifest is a valid installable WebXR PWA manifest with 
   assert.equal(manifest.short_name, 'SpaceBalls');
   assert.equal(manifest.display, 'standalone');
   assert.equal(manifest.scope, './', 'relative scope works at the domain root and on project subpaths');
-  assert.ok(/\?pwa=1$/.test(manifest.start_url), 'start_url launches the store PWA path (?pwa=1)');
-  assert.ok(manifest.start_url.startsWith('./'), 'start_url is relative like scope');
+  assert.equal(manifest.start_url, './', 'start_url is the relative app root (direct mixed-reality launch)');
   assert.equal(manifest.id, './');
   assert.equal(manifest.theme_color, '#05030f');
   assert.equal(manifest.background_color, '#05030f');
@@ -235,29 +234,51 @@ await test('sw.js behaviour (VM + mock Cache Storage): precache, cleanup, networ
 });
 
 // ------------------------------------------------- main.js / xr.js wiring ---
-await test('store PWA auto-launch: ?pwa=1 / Digital Goods detection calls enterXR() with no landing tap; normal browser keeps landing', () => {
-  assert.ok(main.includes('function isStoreInstalledPwa() {') && main.includes("return typeof window.getDigitalGoodsService === 'function';"), 'installed-PWA detection uses getDigitalGoodsService');
-  assert.ok(main.includes("params.get('pwa') === '1'"), '?pwa=1 launch flag');
-  assert.ok(main.includes("const pwaLaunch = (isStoreInstalledPwa() && arOk) || params.get('pwa') === '1';"), 'PWA launch requires Digital Goods AND immersive-ar support (desktop Chromium can expose getDigitalGoodsService too)');
-  assert.ok(main.indexOf('arOk = await isImmersiveARSupported();') < main.indexOf('const pwaLaunch = (isStoreInstalledPwa() && arOk)'), 'immersive-ar support is checked before the PWA launch decision');
-  const launchFn = main.slice(main.indexOf('function launchFromPwa()'), main.indexOf("window.addEventListener('online'"));
-  assert.ok(launchFn.includes('app.pwaLaunch = true;') && launchFn.includes('enterXR();'), 'PWA launch enters XR immediately');
-  assert.ok(!launchFn.includes('await '), 'requestSession is called without losing the app-icon user activation');
-  const boot = main.slice(main.indexOf('const pwaLaunch = (isStoreInstalledPwa()'));
-  assert.ok(boot.indexOf('if (pwaLaunch) {') < boot.indexOf("params.get('preview') === '1'") && boot.includes('launchFromPwa();'), 'PWA launch checked before desktop preview');
-  assert.ok(boot.includes('return;'), 'PWA launch does not fall through to the landing-page flow');
-  assert.ok(boot.includes("params.get('preview') === '1'") && boot.includes('startDesktop();'), 'normal preview path preserved for browsers');
-  // manifest start_url ??pwa=1 and main.js flag agree.
-  assert.ok(manifest.start_url.includes('?pwa=1'));
+await test('direct mixed-reality launch: loads straight into immersive-ar; intro screen and desktop preview are disabled', () => {
+  // Intro screen disabled: hidden at load and never shown by the launch path.
+  assert.ok(/<section id="landing" class="landing hidden" aria-hidden="true" hidden>/.test(html), 'marketing intro (#landing) is hidden by default');
+  const gate = html.slice(html.indexOf('<section id="launch-gate"'), html.indexOf('<!-- Intro/marketing landing page'));
+  assert.ok(gate.includes('class="launch-gate hidden"') && gate.includes('id="support-msg"') && gate.includes('id="error-msg"') && gate.includes('id="btn-xr"'), 'compact launch gate present and hidden until needed');
+  assert.ok(!html.includes('btn-preview') && !html.includes('btn-leave-preview'), 'desktop preview buttons removed from the page');
+  // Desktop preview disabled in main.js (UI bindings + preview URL entry gone, startDesktop guarded).
+  assert.ok(main.includes('const DESKTOP_PREVIEW_ENABLED = false;'), 'desktop preview flag off');
+  const sd = main.slice(main.indexOf('function startDesktop() {'), main.indexOf('function startDesktop() {') + 420);
+  assert.ok(sd.includes('if (!DESKTOP_PREVIEW_ENABLED) return;'), 'startDesktop refuses to start while disabled');
+  assert.ok(!main.includes('btnPreview') && !main.includes('btnLeavePreview'), 'no desktop preview UI bindings in main.js');
+  assert.ok(!main.includes("params.get('preview')") && !main.includes('autostart'), 'no ?preview=1 / autostart desktop preview entry');
+  assert.ok(!main.includes('startDesktop();'), 'nothing calls startDesktop() anymore');
+  // Direct launch: startup checks XR support then calls launchIntoMR() -> enterXR() with no tap.
+  assert.ok(main.includes('function launchIntoMR() {') && main.includes('function showLaunchGate(status) {'), 'launch gate helpers');
+  const bootStart = main.indexOf('(async () => {', main.indexOf('function launchIntoMR()'));
+  const boot = main.slice(bootStart, main.indexOf('service worker ---', bootStart));
+  assert.ok(boot.includes('const arOk = await isImmersiveARSupported();') && boot.includes('if (!arOk) {') && boot.includes('launchIntoMR();'), 'startup checks immersive-ar support then launches MR directly');
+  const launchFn = main.slice(main.indexOf('function launchIntoMR() {'), main.indexOf("window.addEventListener('online'"));
+  assert.ok(launchFn.includes('enterXR();') && !launchFn.includes('await '), 'enterXR() called immediately (keeps the app-icon user activation)');
+  assert.ok(!main.includes('getDigitalGoodsService') && !main.includes("params.get('pwa')"), 'no PWA-only / ?pwa=1 gating: every launch goes straight into MR');
+  const gateFn = main.slice(main.indexOf('function showLaunchGate(status) {'), main.indexOf('// Offline notice'));
+  assert.ok(gateFn.includes("ui.launchGate.classList.remove('hidden');") && gateFn.includes("ui.landing.classList.add('hidden');"), 'gate hides the intro and shows only the compact gate');
+  // Session lifecycle: success hides gate; failure / session end show gate with retry enabled.
+  const xrFn = main.slice(main.indexOf('async function enterXR() {'), main.indexOf('let xrPaused = false;'));
+  assert.ok(xrFn.includes("ui.launchGate.classList.add('hidden');"), 'gate hidden once the XR session starts');
+  assert.ok(xrFn.includes("showLaunchGate('Starting mixed reality failed.');") && xrFn.includes('ui.btnXr.disabled = false;'), 'failed start shows gate + enables retry');
+  const endFn = main.slice(main.indexOf('function handleXREnd() {'), main.indexOf('function cleanupXR() {'));
+  assert.ok(endFn.includes("showLaunchGate('Mixed-reality session ended. Tap Enter Mixed Reality to jump back in.');") && endFn.includes('ui.btnXr.disabled = false;'), 'session end shows gate with retry button');
+  assert.ok(!main.includes("ui.landing.classList.remove('hidden')"), 'main.js never un-hides the intro/landing screen');
+  // manifest + CSS
+  assert.equal(manifest.start_url, './');
+  const css = read('style.css');
+  assert.ok(css.includes('.launch-gate {') && css.includes('.launch-card {') && css.includes('.gate-icon {'), 'launch gate styles');
+  assert.ok(css.includes('url("icons/icon-512.png")'), 'gate emblem reuses the procedural app icon');
+  assert.ok(!/Desktop Preview/.test(gate), 'gate copy does not mention desktop preview');
 });
 
-await test('offline notice: shown when navigator.onLine is false and PWA launch waits for the online event', () => {
+await test('offline notice: shown when navigator.onLine is false and the MR launch waits for the online event', () => {
   assert.ok(main.includes('function showOfflineNotice() {') && main.includes('needs an internet connection to load'), 'offline notice copy');
-  const launchFn = main.slice(main.indexOf('function launchFromPwa()'), main.indexOf("window.addEventListener('online'"));
-  assert.ok(launchFn.includes('if (!navigator.onLine) {') && launchFn.includes('pwaLaunchPending = true;') && launchFn.includes('showOfflineNotice();'), 'PWA launch defers while offline');
+  const launchFn = main.slice(main.indexOf('function launchIntoMR() {'), main.indexOf("window.addEventListener('online'"));
+  assert.ok(launchFn.includes('if (!navigator.onLine) {') && launchFn.includes('launchPending = true;') && launchFn.includes('showOfflineNotice();'), 'launch defers while offline');
+  assert.ok(launchFn.includes("showLaunchGate('Waiting for an internet connection…');"), 'gate explains the offline wait');
   const onOnline = main.slice(main.indexOf("window.addEventListener('online'"), main.indexOf('(async () => {', main.indexOf("window.addEventListener('online'")));
-  assert.ok(onOnline.includes('if (pwaLaunchPending) {') && onOnline.includes('launchFromPwa();'), 'online event retries the PWA launch');
-  assert.ok(main.includes('if (!navigator.onLine) showOfflineNotice();'), 'regular landing also warns when offline');
+  assert.ok(onOnline.includes('if (launchPending) {') && onOnline.includes('launchIntoMR();'), 'online event retries the MR launch');
 });
 
 await test('XR hidden-session pause: visibilitychange stops music/audio and skips simulation; resumes on visible', () => {
@@ -289,15 +310,17 @@ await test('user-facing copy is Meta Quest only and store-safe (no Pico / other 
   assert.ok(!html.includes('other depth-sensing immersive-ar devices'), 'footer no longer mentions other devices');
   assert.ok(html.includes('Best on Meta Quest 3 / 3S'), 'footer names Meta Quest 3 / 3S');
   assert.ok(html.includes('href="privacy.html"') && html.includes('>Privacy policy</a>'), 'landing footer links the privacy policy');
-  assert.ok(main.includes('Meta Quest 3 / 3S in Meta Quest Browser'), 'support messages name Meta Quest Browser on Meta Quest 3 / 3S');
-  const catchBlock = main.slice(main.indexOf('if (app.pwaLaunch) {', main.indexOf('async function enterXR()')), main.indexOf('let xrPaused = false;'));
-  assert.ok(catchBlock.includes('SpaceBalls could not start the mixed-reality session.') && catchBlock.includes('Make sure mixed reality is available on your headset, then try again.'), 'friendly PWA error copy');
-  assert.ok(catchBlock.includes('isLocalDevHost()') && !/adb reverse[^\n]*\n[^\n]*showError/.test(catchBlock.replace(/`adb reverse tcp:8080 tcp:8080`/g, '')), 'dev hints only on local hosts');
+  assert.ok(main.includes('Open SpaceBalls in Meta Quest Browser on Meta Quest 3 / 3S.'), 'gate messages name Meta Quest Browser on Meta Quest 3 / 3S');
+  const catchBlock = main.slice(main.indexOf('      const detail = err && err.message ? String(err.message) : String(err);', main.indexOf('async function enterXR()')), main.indexOf('let xrPaused = false;'));
+  assert.ok(catchBlock.includes('SpaceBalls could not start the mixed-reality session.') && catchBlock.includes('Make sure mixed reality is available on your headset, then try again.'), 'friendly error copy');
+  assert.ok(catchBlock.includes('const devInfo = isLocalDevHost()'), 'technical detail + dev hints are gated on local hosts');
   const devFn = main.slice(main.indexOf('function isLocalDevHost() {'), main.indexOf('function showFatal('));
   assert.ok(devFn.includes("h === 'localhost'") && devFn.includes("h === '127.0.0.1'"), 'dev host check');
   assert.ok(catchBlock.indexOf('isLocalDevHost()') < catchBlock.indexOf('adb reverse'), 'adb hint only inside the local-dev-host branch');
-  const pwaSection = main.slice(main.indexOf('// ------------------------------------------------ PWA launch & offline ---'));
-  assert.ok(!/adb reverse/.test(pwaSection), 'no adb hints in the PWA launch / offline path');
+  const launchSection = main.slice(main.indexOf('// ------------------------------------------------ launch gate & offline ---'));
+  assert.ok(!/adb reverse/.test(launchSection), 'no adb hints in the direct-launch / gate path');
+  const gateMarkup = html.slice(html.indexOf('<section id="launch-gate"'), html.indexOf('<!-- Intro/marketing landing page'));
+  assert.ok(!/Desktop Preview/.test(gateMarkup), 'visible gate markup has no desktop preview mention');
 });
 
 await test('service worker registration in main.js (best-effort on load)', () => {
