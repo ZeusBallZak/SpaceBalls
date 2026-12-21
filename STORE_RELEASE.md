@@ -348,6 +348,43 @@ After a build is uploaded to Production and submitted, Meta's App Submission pag
   & "$BT\aapt.exe" dump xmltree app-release-signed.apk AndroidManifest.xml | Select-String "horizonos.pwa.APP_MODE|category.VR|horizonOSAppMode|supportedDevices|headtracking|USE_SCENE|networkSecurityConfig|debuggable|installLocation|uses-sdk"
   ```
 
+### Upload validation: "The build you are trying to upload is not supported by our platform"
+
+This error appears when Meta's upload validator cannot recognise the APK as a Meta Horizon OS immersive
+build. For a Bubblewrap TWA the causes are manifest/Gradle entries that Bubblewrap's own template either
+omits or resets on every `bubblewrap update`:
+
+- `compileSdkVersion 32` / `targetSdkVersion 32` / `minSdkVersion 23` (must be 34 / 34 / 32) ? VRC.Quest.Packaging.1/4.
+- `<uses-feature android:name="android.hardware.vr.headtracking" android:required="false">` (Bubblewrap template) ? immersive apps need `required="true"` with version 1.
+- missing `<category android:name="com.oculus.intent.category.VR"/>` in the LAUNCHER intent filter (the dashboard refuses APKs without it; Bubblewrap 1.24.1 adds it only when the project is regenerated with `isMetaQuest: true` + `horizonOSAppMode: "immersive"`).
+- missing `<meta-data android:name="horizonos.pwa.APP_MODE" android:value="immersive"/>` on LauncherActivity (the PWA app-mode marker).
+- missing `<meta-data android:name="com.oculus.supportedDevices" android:value="quest3|quest3s"/>` (Meta release-manifest requirement; Bubblewrap does not add it) ? "not supported by our platform" is what the validator says when it finds no supported Meta device/platform declarations.
+- missing network security configuration (`android:networkSecurityConfig="@xml/network_security_config"` ? VRC.Quest.Packaging.4).
+
+Both are automated in this repo:
+
+```powershell
+# 1) regenerate the Gradle project from twa-manifest.json (also pulls the live web manifest)
+bubblewrap.cmd update
+# 2) patch SDK 34/32/34, mavenCentral, headtracking, VR category, APP_MODE, supportedDevices, networkSecurityConfig; --bump increments versionCode
+node scripts/patch-bubblewrap-project.mjs C:\Users\Edward David\source\SpaceBalls-quest-pwa --bump
+# 3) build and sign
+$env:BUBBLEWRAP_KEYSTORE_PASSWORD="<pw>"; $env:BUBBLEWRAP_KEY_PASSWORD="<pw>"
+bubblewrap.cmd build
+# 4) verify the APK before uploading (aapt + apksigner; auto-finds ~/.bubblewrap build-tools)
+node scripts/check-apk.mjs app-release-signed.apk
+```
+
+`check-apk.mjs` prints PASS/FAIL for: package `com.newearthgames.spaceballs`, versionCode, minSdk 32,
+targetSdk 34, 64-bit compatible, APK < 1 GB, VR launcher category, `horizonos.pwa.APP_MODE=immersive`,
+`supportedDevices` (quest3/quest3s), `headtracking required=true`, `USE_SCENE`,
+`networkSecurityConfig`, non-debuggable, installLocation auto, APK Signature Scheme v2, and that the
+signing certificate SHA-256 matches `.well-known/assetlinks.json`. It also flags the Android debug
+keystore fingerprint (`14:6D:E9:83:C5:73:06:50?`) ? the value currently in `.well-known/assetlinks.json` ?
+so make sure you sign with your real release keystore and put its SHA-256 there. Upload only when it
+reports `0 failed`. Also set `applicationId` in `twa-manifest.json` to your numeric Horizon App ID
+(`"0"` is only for local sideloads) and confirm the app page platform is **Meta Horizon Store**.
+
 Sources: Meta ? *Getting Started with WebXR PWAs* (<https://developers.meta.com/horizon/documentation/web/pwa-webxr/>); Meta ? *Package a PWA* (<https://developers.meta.com/horizon/documentation/web/pwa-packaging/>); Meta ? *In-app purchases in WebXR PWAs* (Digital Goods only for store-installed PWAs incl. ALPHA/BETA, <https://developers.meta.com/horizon/documentation/web/ps-iap/>); Meta community ? *Browser version 150 breaks WebXR Immersive PWA* (<https://communityforums.atmeta.com/discussions/Questions_Discussions/browser-version-150-breaks-webxr-immersive-pwa/1381028>); real-Quest 3 test on Quest Browser 157 (<https://github.com/VisIVOLab/VisIVOVisualAnalytics/issues/254>); Meta agentic-tools *hz-store-pwa* troubleshooting (<https://github.com/meta-quest/agentic-tools/blob/main/skills/hz-store-pwa/references/troubleshooting.md>); web.dev TWA detection (`document.referrer` `android-app://`, `display-mode: standalone`).
 
 ## References
