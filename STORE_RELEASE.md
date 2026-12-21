@@ -375,6 +375,12 @@ bubblewrap.cmd build
 node scripts/check-apk.mjs app-release-signed.apk
 ```
 
+> **Do not use `bubblewrap validate` for the Store build.** That legacy command only runs Google
+> PageSpeed Insights/Lighthouse on a URL (`bubblewrap.cmd validate https://spaceballsballs.netlify.app/` ?
+> the URL must be a positional argument with `https://`; `--url`, a bare domain or a missing argument gives
+> `Invalid URL`). It does not inspect the APK, needs the PSI API (frequently returns HTTP 429), and is not
+> required for packaging or the Meta upload validator. Use `check-apk.mjs` and `scripts/store-release-check.mjs` instead.
+
 `check-apk.mjs` prints PASS/FAIL for: package `com.newearthgames.spaceballs`, versionCode, minSdk 32,
 targetSdk 34, 64-bit compatible, APK < 1 GB, VR launcher category, `horizonos.pwa.APP_MODE=immersive`,
 `supportedDevices` (quest3/quest3s), `headtracking required=true`, `USE_SCENE`,
