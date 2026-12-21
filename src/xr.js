@@ -85,15 +85,30 @@ export class XRSessionController {
     };
 
     let session = null;
-    try {
-      session = await navigator.xr.requestSession('immersive-ar', withDepth);
-      this.usingDepth = true;
-    } catch (firstErr) {
+    // Consume a session pre-requested by the inline bootstrap in index.html:
+    // in an installed TWA the immersive-ar session is requested during HTML
+    // parsing, before this ES module graph has loaded (Meta WebXR PWA guide).
+    const boot = typeof window !== 'undefined' ? window.__sballsXrBoot : null;
+    if (boot && boot.promise) {
+      window.__sballsXrBoot = null; // consume once
       try {
-        session = await navigator.xr.requestSession('immersive-ar', base);
-        this.usingDepth = false;
-      } catch (secondErr) {
-        throw secondErr || firstErr;
+        session = await boot.promise;
+        this.usingDepth = !!boot.usingDepth;
+      } catch (_) {
+        session = null; // failed early request -> fall back to a fresh request below
+      }
+    }
+    if (!session) {
+      try {
+        session = await navigator.xr.requestSession('immersive-ar', withDepth);
+        this.usingDepth = true;
+      } catch (firstErr) {
+        try {
+          session = await navigator.xr.requestSession('immersive-ar', base);
+          this.usingDepth = false;
+        } catch (secondErr) {
+          throw secondErr || firstErr;
+        }
       }
     }
 

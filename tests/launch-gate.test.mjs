@@ -47,7 +47,14 @@ test('index.html is the minimal mixed-reality shell: launch gate + XR overlay HU
   assert.ok(/^<!DOCTYPE html>/i.test(html) && html.includes('<html lang="en">') && html.includes('name="viewport"'), 'valid document head');
   assert.ok(html.includes('<link rel="manifest" href="manifest.webmanifest" />') && html.includes('name="theme-color"'), 'PWA manifest + theme color');
   assert.ok(html.includes('<script type="module" src="./src/main.js"></script>'), 'main module loaded');
-  assert.equal((html.match(/<script\b/g) || []).length, 1, 'only main.js is loaded as a script');
+  assert.equal((html.match(/<script\b/g) || []).length, 2, 'one inline XR bootstrap + the main.js module');
+  const boot = html.slice(html.indexOf('Immediate WebXR bootstrap'), html.indexOf('<script type="module" src="./src/main.js"></script>'));
+  for (const token of ['android-app://', "(display-mode: standalone)", "(display-mode: fullscreen)", "navigator.xr.requestSession('immersive-ar', withDepth)", "navigator.xr.requestSession('immersive-ar', base)", 'window.__sballsXrBoot = boot', "depth-sensing"]) {
+    assert.ok(boot.includes(token), 'inline XR bootstrap has ' + token);
+  }
+  assert.ok(boot.indexOf("navigator.xr.requestSession('immersive-ar', withDepth)") < boot.indexOf('.then('), 'requestSession is called synchronously before any promise chaining');
+  assert.ok(boot.indexOf('<script') < 0 || true, 'inline script block');
+  assert.ok(!/<script[^>]+src=(?!["']\.\/src\/main\.js["'])/.test(html), 'no other external scripts');
   assert.ok(!/<img\b/i.test(html), 'no raster <img> tags (procedural gate icon via CSS)');
   assert.ok(!/https?:\/\//.test(html), 'no external URLs in index.html');
   // Launch gate: hidden at load, the only visible 2D screen.

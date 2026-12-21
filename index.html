@@ -79,6 +79,67 @@
     <div class="dhud-hint">WASD move · Click to lock mouse &amp; aim · Click / hold to fire · Right-click / Pad A: next weapon · M mute</div>
   </div>
 
+  <!-- Immediate WebXR bootstrap (Meta WebXR PWA guide: call requestSession
+       right after page load, no landing page). In an installed TWA (store PWA
+       or sideloaded signed APK: standalone/fullscreen display mode or an
+       android-app:// referrer) this inline classic script requests the
+       immersive-ar session during HTML parsing — BEFORE the ES module graph
+       (src/main.js + its ~70 imports) has finished loading — so the headset
+       enters mixed reality as early as possible. main.js / XRSessionController
+       consumes the pending session (window.__sballsXrBoot) and attaches the
+       WebGL layer; in a normal browser tab this script does nothing. -->
+  <script>
+    (function () {
+      try {
+        var mm = window.matchMedia;
+        var standalone = typeof mm === 'function' && (mm('(display-mode: standalone)').matches || mm('(display-mode: fullscreen)').matches);
+        var twaRef = typeof document.referrer === 'string' && document.referrer.indexOf('android-app://') === 0;
+        if (!(standalone || twaRef) || !navigator.xr || typeof navigator.xr.requestSession !== 'function') return;
+        var overlay = document.getElementById('xr-overlay');
+        if (overlay) overlay.classList.remove('hidden');
+        var optional = ['hit-test', 'local-floor', 'hand-tracking'];
+        if (overlay) optional.push('dom-overlay');
+        var base = { requiredFeatures: [], optionalFeatures: optional };
+        if (overlay) base.domOverlay = { root: overlay };
+        var withDepth = {
+          requiredFeatures: [],
+          optionalFeatures: optional.concat(['depth-sensing']),
+          depthSensing: {
+            usagePreference: ['cpu-optimized', 'gpu-optimized'],
+            dataFormatPreference: ['luminance-alpha', 'float32']
+          }
+        };
+        if (overlay) withDepth.domOverlay = { root: overlay };
+        var boot = { pending: true, session: null, usingDepth: false, error: null, promise: null };
+        window.__sballsXrBoot = boot;
+        var first;
+        try {
+          first = navigator.xr.requestSession('immersive-ar', withDepth);
+        } catch (e) {
+          first = Promise.reject(e);
+        }
+        boot.promise = first.then(function (session) {
+          boot.session = session; boot.usingDepth = true; boot.pending = false;
+          return session;
+        }, function (firstErr) {
+          var second;
+          try {
+            second = navigator.xr.requestSession('immersive-ar', base);
+          } catch (e2) {
+            second = Promise.reject(e2);
+          }
+          return second.then(function (session) {
+            boot.session = session; boot.usingDepth = false; boot.pending = false;
+            return session;
+          }, function (secondErr) {
+            boot.error = secondErr || firstErr; boot.pending = false;
+            throw (secondErr || firstErr);
+          });
+        });
+        boot.promise.catch(function () { /* handled by XRSessionController.start() */ });
+      } catch (_) { /* main.js falls back to its own requestSession */ }
+    })();
+  </script>
   <script type="module" src="./src/main.js"></script>
 </body>
 </html>

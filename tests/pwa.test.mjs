@@ -301,6 +301,10 @@ await test('store-installed WebXR PWA auto-launch: getDigitalGoodsService + imme
   assert.ok(main.includes('function isTwaReferrer() {') && main.includes("document.referrer.indexOf('android-app://') === 0"), 'TWA android-app:// referrer detection (works for sideloaded APKs without Digital Goods)');
   assert.ok(main.includes('function isInstalledWebApp() {') && main.includes('return isStandaloneDisplay() || isTwaReferrer();'), 'installed app = standalone display OR TWA referrer');
   assert.ok(main.includes('function launchIntoMR() {') && main.includes('function showLaunchGate(status) {'), 'launch gate helpers');
+  // Immediate pre-request in index.html (before the module graph loads) + consumption in xr.js.
+  assert.ok(html.includes('window.__sballsXrBoot = boot') && html.includes("navigator.xr.requestSession('immersive-ar', withDepth)"), 'index.html inline bootstrap requests immersive-ar during HTML parsing for installed TWA launches');
+  assert.ok(xr.includes('window.__sballsXrBoot') && xr.includes('session = await boot.promise') && xr.includes('window.__sballsXrBoot = null;'), 'XRSessionController consumes the pre-requested session once');
+  assert.ok(xr.indexOf("navigator.xr.requestSession('immersive-ar', withDepth)") > xr.indexOf('boot.promise'), 'xr.js falls back to its own requestSession only if no pre-requested session exists');
   const bootStart = main.indexOf('(async () => {', main.indexOf('function launchIntoMR()'));
   const boot = main.slice(bootStart, main.indexOf('service worker ---', bootStart));
   const instIdx = boot.indexOf('if (isInstalledWebApp()) {');
