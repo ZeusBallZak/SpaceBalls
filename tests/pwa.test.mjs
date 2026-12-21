@@ -295,23 +295,34 @@ await test('store-installed WebXR PWA auto-launch: getDigitalGoodsService + imme
   assert.ok(!main.includes("params.get('preview')") && !main.includes('autostart'), 'no ?preview=1 / autostart desktop preview entry');
   assert.ok(!main.includes('startDesktop();'), 'nothing calls startDesktop() anymore');
   assert.ok(!main.includes('ui.landing') && !main.includes("$('landing')") && !/['"]landing['"]/.test(main), 'no landing UI/state code in main.js (app mode is now gate/xr/desktop)');
-  // Store-installed PWA auto launch (Meta WebXR PWA guide): Digital Goods detection + immersive-ar support -> enterXR() with no tap.
-  assert.ok(main.includes('function isStoreInstalledPwa() {') && main.includes("return typeof window.getDigitalGoodsService === 'function';"), 'installed-PWA detection uses getDigitalGoodsService');
+  // Installed-app auto launch (Meta WebXR PWA guide): a TWA launch (standalone/fullscreen display-mode or android-app:// referrer) requests the XR session immediately on load.
+  assert.ok(main.includes('function isStoreInstalledPwa() {') && main.includes("return typeof window.getDigitalGoodsService === 'function';"), 'store PWA detection uses getDigitalGoodsService');
+  assert.ok(main.includes('function isStandaloneDisplay() {') && main.includes("mm('(display-mode: standalone)').matches") && main.includes("mm('(display-mode: fullscreen)').matches"), 'standalone/fullscreen display-mode detection');
+  assert.ok(main.includes('function isTwaReferrer() {') && main.includes("document.referrer.indexOf('android-app://') === 0"), 'TWA android-app:// referrer detection (works for sideloaded APKs without Digital Goods)');
+  assert.ok(main.includes('function isInstalledWebApp() {') && main.includes('return isStandaloneDisplay() || isTwaReferrer();'), 'installed app = standalone display OR TWA referrer');
   assert.ok(main.includes('function launchIntoMR() {') && main.includes('function showLaunchGate(status) {'), 'launch gate helpers');
   const bootStart = main.indexOf('(async () => {', main.indexOf('function launchIntoMR()'));
   const boot = main.slice(bootStart, main.indexOf('service worker ---', bootStart));
-  assert.ok(boot.indexOf('const arOk = await isImmersiveARSupported();') < boot.indexOf('if (isStoreInstalledPwa())'), 'immersive-ar support is checked before the PWA launch decision');
-  assert.ok(boot.includes('if (isStoreInstalledPwa()) {') && boot.includes('launchIntoMR();') && boot.includes('return;'), 'store-installed PWA launches MR directly on load');
+  const instIdx = boot.indexOf('if (isInstalledWebApp()) {');
+  const awaitIdx = boot.indexOf('const arOk = await isImmersiveARSupported();');
+  assert.ok(instIdx > 0 && awaitIdx > instIdx, 'installed TWA / WebXR PWA path runs before any feature-detection await');
+  const instBlock = boot.slice(instIdx, awaitIdx);
+  assert.ok(instBlock.includes('launchIntoMR();') && instBlock.includes('return;'), 'TWA / sideloaded APK requests immersive-ar immediately after page load');
+  assert.ok(instIdx > boot.indexOf('if (!navigator.xr) {') && instIdx > boot.indexOf('if (!window.isSecureContext) {'), 'secure-context + navigator.xr checks precede the request');
+  assert.ok(boot.includes('if (isStoreInstalledPwa()) {') && awaitIdx < boot.indexOf('if (isStoreInstalledPwa()) {'), 'store-installed PWA fallback auto-enters after immersive-ar support check');
   assert.ok(boot.includes("showLaunchGate('Ready for mixed reality. Tap Enter Mixed Reality to start.');") && boot.includes('ui.btnXr.disabled = false;'), 'regular browser tab with XR support gets the gate with an enabled Enter Mixed Reality button (tap supplies user activation)');
   const launchFn = main.slice(main.indexOf('function launchIntoMR() {'), main.indexOf("window.addEventListener('online'"));
-  assert.ok(launchFn.includes('enterXR();') && !launchFn.includes('await '), 'enterXR() called immediately (keeps the app-icon user activation)');
+  assert.ok(launchFn.includes('enterXR();') && !launchFn.includes('await '), 'enterXR() called immediately (no await before requestSession)');
   const gateFn = main.slice(main.indexOf('function showLaunchGate(status) {'), main.indexOf('// Offline notice'));
   assert.ok(gateFn.includes("ui.launchGate.classList.remove('hidden');") && !gateFn.includes('landing'), 'gate only toggles the compact launch gate');
   // Session lifecycle: success hides gate; failure / session end show gate with retry enabled.
   const xrFn = main.slice(main.indexOf('async function enterXR() {'), main.indexOf('let xrPaused = false;'));
   assert.ok(xrFn.includes("ui.launchGate.classList.add('hidden');"), 'gate hidden once the XR session starts');
+  assert.ok(xrFn.includes('xrStartedAt = performance.now();'), 'session start time recorded for the instant-teardown diagnostic');
   assert.ok(xrFn.includes("showLaunchGate('Starting mixed reality failed.');") && xrFn.includes('ui.btnXr.disabled = false;'), 'failed start shows gate + enables retry');
   const endFn = main.slice(main.indexOf('function handleXREnd() {'), main.indexOf('function cleanupXR() {'));
+  assert.ok(endFn.includes('const lived = xrStartedAt ? performance.now() - xrStartedAt : Infinity;') && endFn.includes('lived < 2500'), 'near-instant session teardown is detected');
+  assert.ok(endFn.includes('The mixed-reality session closed right after starting. Update Meta Quest Browser to the latest version'), 'instant-teardown hint mentions the Quest Browser update (v150 regression)');
   assert.ok(endFn.includes("showLaunchGate('Mixed-reality session ended. Tap Enter Mixed Reality to jump back in.');") && endFn.includes('ui.btnXr.disabled = false;'), 'session end shows gate with retry button');
   // manifest + CSS
   assert.ok(['./', '/'].includes(manifest.start_url));

@@ -904,6 +904,7 @@ function initApp(gl) {
       app.mode = 'xr';
       xrPaused = false;
       xrWasRunningMusic = false;
+      xrStartedAt = performance.now();
       app.depth = new DepthSystem(gl);
       if (!app.depth.attachSession(session)) app.depth.enabled = false;
 
@@ -979,6 +980,7 @@ function initApp(gl) {
 
   let xrPaused = false;
   let xrWasRunningMusic = false;
+  let xrStartedAt = 0;
 
   // Horizon OS pauses the app by hiding the XR session (Meta button / system
   // menu). Stop the music, suspend audio and ignore input while hidden; resume
@@ -1007,8 +1009,17 @@ function initApp(gl) {
   function handleXREnd() {
     xrPaused = false;
     xrWasRunningMusic = false;
+    const lived = xrStartedAt ? performance.now() - xrStartedAt : Infinity;
+    xrStartedAt = 0;
     cleanupXR();
-    showLaunchGate('Mixed-reality session ended. Tap Enter Mixed Reality to jump back in.');
+    if (lived < 2500) {
+      // A healthy session stays up through the loading ring; a near-instant
+      // teardown is typically a browser/OS fault (e.g. Quest Browser v150
+      // ended immersive TWA sessions ~5 ms after xrBeginSession).
+      showLaunchGate('The mixed-reality session closed right after starting. Update Meta Quest Browser to the latest version, then tap Enter Mixed Reality to try again.');
+    } else {
+      showLaunchGate('Mixed-reality session ended. Tap Enter Mixed Reality to jump back in.');
+    }
     ui.btnXr.disabled = false;
   }
 
@@ -1472,12 +1483,16 @@ function initApp(gl) {
   // ------------------------------------------------ launch gate & offline ---
   // There is no landing/intro page: #launch-gate is the only 2D screen and is
   // shown while starting, when mixed reality cannot start, or after the player
-  // exits the session. In a store-installed WebXR PWA (Meta Horizon Store
-  // TWA: `window.getDigitalGoodsService` is exposed) SpaceBalls launches
-  // straight into immersive-ar mixed reality right after page load — Meta's
-  // WebXR PWA guide; the app-icon tap counts as the user activation. In a
-  // regular browser tab with immersive-ar support the gate offers Enter Mixed
-  // Reality (the tap supplies the user activation requestSession needs).
+  // exits the session. Meta's WebXR PWA guide: an immersive app
+  // (`horizonOSAppMode: "immersive"`) must call navigator.xr.requestSession()
+  // right after page load, with no 2D landing page. The installed TWA (Meta
+  // Horizon Store app, ALPHA/BETA channel, or an adb-sideloaded signed APK)
+  // is detected from its launch signals — standalone/fullscreen display mode
+  // or the `android-app://` TWA referrer — because the Digital Goods service
+  // (`window.getDigitalGoodsService`) is only exposed to PWAs installed from
+  // the Meta Horizon Store, not to sideloaded builds. In a regular browser
+  // tab the gate offers the Enter Mixed Reality button (the tap supplies the
+  // user activation requestSession needs there).
   function showLaunchGate(status) {
     if (status !== undefined) ui.supportMsg.textContent = status;
     ui.launchGate.classList.remove('hidden');
@@ -1493,10 +1508,30 @@ function initApp(gl) {
 
   let launchPending = false;
 
+  // Installed-app (TWA) detection: a Trusted Web Activity launch sets the
+  // document referrer to android-app://<package> and applies standalone (or
+  // fullscreen) display mode. A regular browser tab reports display-mode
+  // "browser" and an empty/http referrer.
+  function isStandaloneDisplay() {
+    try {
+      const mm = window.matchMedia;
+      if (typeof mm !== 'function') return false;
+      return mm('(display-mode: standalone)').matches || mm('(display-mode: fullscreen)').matches;
+    } catch (_) {
+      return false;
+    }
+  }
+  function isTwaReferrer() {
+    return typeof document.referrer === 'string' && document.referrer.indexOf('android-app://') === 0;
+  }
+  function isInstalledWebApp() {
+    return isStandaloneDisplay() || isTwaReferrer();
+  }
+
   // Store-installed PWA detection (Meta WebXR PWA guide): the Digital Goods
-  // service is only exposed to PWAs installed from the Meta Horizon Store.
-  // Desktop Chromium can expose it as well, so callers also require
-  // immersive-ar support.
+  // service is exposed to PWAs installed from the Meta Horizon Store
+  // (including ALPHA / BETA channels). Desktop Chromium can expose it too, so
+  // callers also require immersive-ar support / installed-app signals.
   function isStoreInstalledPwa() {
     return typeof window.getDigitalGoodsService === 'function';
   }
@@ -1536,13 +1571,23 @@ function initApp(gl) {
       showLaunchGate('Mixed reality needs a WebXR headset browser. Open SpaceBalls in Meta Quest Browser on Meta Quest 3 / 3S.');
       return;
     }
+    if (isInstalledWebApp()) {
+      // Installed TWA / WebXR PWA (store-installed or adb-sideloaded):
+      // request the immersive-ar session immediately after page load, with no
+      // feature-detection await before requestSession — Meta's WebXR PWA
+      // guide. In immersive app mode the launch itself is the user activation
+      // (and Horizon OS grants requestSession without a gesture).
+      launchIntoMR();
+      return;
+    }
     const arOk = await isImmersiveARSupported();
     if (!arOk) {
       showLaunchGate('No mixed-reality headset detected. Open SpaceBalls in Meta Quest Browser on Meta Quest 3 / 3S.');
       return;
     }
     if (isStoreInstalledPwa()) {
-      // Store-installed WebXR PWA: straight into mixed reality on launch.
+      // Store-installed WebXR PWA that did not report standalone display mode:
+      // auto-enter once immersive-ar support is confirmed.
       launchIntoMR();
       return;
     }
