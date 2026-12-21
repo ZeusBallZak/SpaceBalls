@@ -331,6 +331,22 @@ adb logcat | Select-String -Pattern "TWA|assetlinks|WebXR|vr_shell|OpenXR|chromi
 | Manifest served as `application/octet-stream` | Netlify's MIME table does not know `.webmanifest`. | `netlify.toml` sets `Content-Type: application/manifest+json` (already included). |
 | Session ends ? app closes | Horizon OS closes the TWA task when the XR session ends (`finishAndRemoveTask`), so Exit = quit. | Expected behaviour; relaunch from the app library. |
 
+### App Submission failed an automated test (VRC)
+
+After a build is uploaded to Production and submitted, Meta's App Submission page runs the automated tests
+(VRC.Quest.*). Open the failed test row to read its name/ID and description. Typical fixes for this Bubblewrap TWA:
+
+- **VRC.Quest.Packaging.4 / Packaging.1 (SDK + manifest):** the uploaded APK must have `targetSdkVersion 34`, `compileSdkVersion 34` and `minSdkVersion` 29-34 (32 recommended). The repo's Gradle files were updated to 34/32; an APK built before that (32/23) fails. `bubblewrap update` resets them to 32 - re-apply before `build`, bump `appVersionCode`/`versionCode` (every upload needs a higher integer versionCode), rebuild and upload.
+- **Immersive PWA manifest markers:** for `horizonOSAppMode: "immersive"` the launcher activity must contain `<meta-data android:name="horizonos.pwa.APP_MODE" android:value="immersive"/>` and `<category android:name="com.oculus.intent.category.VR"/>` in its MAIN/LAUNCHER intent filter (Meta's Bubblewrap 1.24.1 template adds both when `isMetaQuest: true`; regenerate with `bubblewrap update`). The dashboard refuses/uploads fail on an APK that looks like a plain Android app.
+- **`com.oculus.supportedDevices`:** Meta's release-manifest spec expects `<meta-data android:name="com.oculus.supportedDevices" android:value="quest3|quest3s"/>` in `<application>` (Bubblewrap's template does not add it; patch `app/src/main/AndroidManifest.xml` after `bubblewrap update`).
+- **Network security config (VRC.Quest.Packaging.4):** add `android:networkSecurityConfig="@xml/network_security_config"` to `<application>` and create `app/src/main/res/xml/network_security_config.xml` with `<network-security-config><base-config cleartextTrafficPermitted="false"/></network-security-config>`.
+- **Signature / ABI / size:** APK signed with scheme v2+ using the release keystore whose SHA-256 is in `.well-known/assetlinks.json`; upload the APK (not the .aab); no required camera/unsupported permissions.
+- **`applicationId`:** set `"applicationId"` in `twa-manifest.json` to the numeric Horizon App ID (not `"0"`) before the store build.
+- Check the uploaded APK's manifest locally:
+  ```powershell
+  & "$BT\aapt.exe" dump xmltree app-release-signed.apk AndroidManifest.xml | Select-String "horizonos.pwa.APP_MODE|category.VR|horizonOSAppMode|supportedDevices|headtracking|USE_SCENE|networkSecurityConfig|debuggable|installLocation|uses-sdk"
+  ```
+
 Sources: Meta ? *Getting Started with WebXR PWAs* (<https://developers.meta.com/horizon/documentation/web/pwa-webxr/>); Meta ? *Package a PWA* (<https://developers.meta.com/horizon/documentation/web/pwa-packaging/>); Meta ? *In-app purchases in WebXR PWAs* (Digital Goods only for store-installed PWAs incl. ALPHA/BETA, <https://developers.meta.com/horizon/documentation/web/ps-iap/>); Meta community ? *Browser version 150 breaks WebXR Immersive PWA* (<https://communityforums.atmeta.com/discussions/Questions_Discussions/browser-version-150-breaks-webxr-immersive-pwa/1381028>); real-Quest 3 test on Quest Browser 157 (<https://github.com/VisIVOLab/VisIVOVisualAnalytics/issues/254>); Meta agentic-tools *hz-store-pwa* troubleshooting (<https://github.com/meta-quest/agentic-tools/blob/main/skills/hz-store-pwa/references/troubleshooting.md>); web.dev TWA detection (`document.referrer` `android-app://`, `display-mode: standalone`).
 
 ## References
