@@ -10,7 +10,7 @@ reality** (no landing page, no desktop preview).
 Netlify: https://spaceballsballs.netlify.app/ (netlify.toml stages only the static PWA) -> bubblewrap TWA APK (com.newearthgames.spaceballs, immersive) -> https://spaceballsballs.netlify.app/.well-known/assetlinks.json -> ALPHA/BETA test -> Production review
 ```
 
-**Current project values:** host `spaceballsballs.netlify.app`, package id `com.newearthgames.spaceballs`, app mode `immersive`, version 2.1.0 (versionCode 1), no IAP / Horizon Billing. The Bubblewrap project (`twa-manifest.json`, `app/build.gradle`, `build.gradle`, `settings.gradle`, `gradle.properties`, `gradlew`, `gradlew.bat`), `store_icon.png`, `icons/icon-48-monochrome.png` and `.well-known/assetlinks.json` live in the repo root; build caches (`.gradle/`, `app/build/`) and keystores are git-ignored.
+**Current project values:** host `spaceballsballs.netlify.app`, package id `com.newearthgames.spaceballs`, app mode `immersive`, version 1.01 (versionCode 1), no IAP / Horizon Billing. The Bubblewrap project (`twa-manifest.json`, `app/build.gradle`, `build.gradle`, `settings.gradle`, `gradle.properties`, `gradlew`, `gradlew.bat`), `store_icon.png`, `icons/icon-48-monochrome.png` and `.well-known/assetlinks.json` live in the repo root; build caches (`.gradle/`, `app/build/`) and keystores are git-ignored.
 
 ## What is already prepared in this repository
 
@@ -20,11 +20,11 @@ Netlify: https://spaceballsballs.netlify.app/ (netlify.toml stages only the stat
 | Desktop preview | **Disabled** — `DESKTOP_PREVIEW_ENABLED = false`, no buttons/listeners, no `?preview=1` entry. |
 | Store PWA auto-launch | In a store-installed PWA (`window.getDigitalGoodsService` is exposed **and** `immersive-ar` is supported) the game calls `enterXR()` → `requestSession('immersive-ar', …)` immediately after page load — no landing tap (Meta WebXR PWA guide; the app-icon tap counts as user activation). A regular browser tab with XR support gets the gate with an enabled **Enter Mixed Reality** button (the tap supplies user activation). |
 | Web App Manifest | `manifest.webmanifest`: `name`/`short_name` SpaceBalls, root `id`/`scope`/`start_url` (`/`), `display: standalone`, `orientation: landscape`, `theme_color`/`background_color` `#05030f`, icons: 192 `any`, 512 `any`, 512 `maskable`, 48 `monochrome` (opaque PNGs rendered from `icons/Designer.png`; the fallback generator `scripts/generate-icons.mjs` refuses to overwrite them without `--force`). |
-| Service worker | `sw.js` (`spaceballs-v2.1.0-3`): precaches the shell + every `src/*.js`, network-first for shell/navigation with cached `index.html` fallback, stale-while-revalidate for `audio/**`, bypasses `/api/`, `/tests/`, `/.well-known/`, `sw.js`. **Bump `CACHE_VERSION` on every web deploy.** |
+| Service worker | `sw.js` (`spaceballs-v1.01-1`): precaches the shell + every `src/*.js`, network-first for shell/navigation with cached `index.html` fallback, stale-while-revalidate for `audio/**`, bypasses `/api/`, `/tests/`, `/.well-known/`, `sw.js`. **Bump `CACHE_VERSION` on every web deploy.** |
 | Lifecycle / VRC readiness | In-VR camera-locked loading ring; hidden-session pause via `XRSession.visibilitychange` (music stops, AudioContext suspended, simulation/input skipped; resumes with fresh dt); in-app Exit button + retry gate (no dead ends); offline notice + automatic retry on `online`; friendly Meta-only error copy (no developer hints off localhost); no accounts, analytics, ads, camera upload, or user data. |
 | Privacy policy | `privacy.html` — no personal data collected, passthrough camera/depth processed on-device only, cache explanation, hosting logs, deletion requests, contact. Linked from the launch gate. |
 | Deployment | `netlify.toml` (host `https://spaceballsballs.netlify.app/`): builds `dist/` with only the static PWA (`index.html`, `style.css`, `privacy.html`, `manifest.webmanifest`, `sw.js`, `src/`, `audio/`, the four icon PNGs, `.well-known/assetlinks.json`) and sets no-cache headers for `sw.js`/manifest/assetlinks. `.vercelignore` + `vercel.json` + `.github/workflows/pages.yml` do the same for Vercel / GitHub Pages. The Bubblewrap/Android files, `tests/`, `scripts/`, `certs/`, docs, `icons/Designer.png`, `store_icon.png` and `manifest-checksum.txt` stay off the public host. |
-| Bubblewrap project | `twa-manifest.json`: package `com.newearthgames.spaceballs`, host `spaceballsballs.netlify.app`, `isMetaQuest: true`, `horizonOSAppMode: "immersive"`, `enableXRScene: true` (USE_SCENE), no Horizon Billing, `minSdkVersion: 32`, dark `#05030F` theme/background, landscape, version 2.1.0 (code 1). `app/build.gradle`: `compileSdkVersion 34`, `minSdkVersion 32`, `targetSdkVersion 34` (with `//noinspection ExpiredTargetSdkVersion`), AGP 8.9.1; `build.gradle` uses `mavenCentral()` (no `jcenter()`). `.well-known/assetlinks.json`: `namespace: "android_app"`, package `com.newearthgames.spaceballs`, SHA-256 fingerprint. |
+| Bubblewrap project | `twa-manifest.json`: package `com.newearthgames.spaceballs`, host `spaceballsballs.netlify.app`, `isMetaQuest: true`, `horizonOSAppMode: "immersive"`, `enableXRScene: true` (USE_SCENE), no Horizon Billing, `minSdkVersion: 32`, dark `#05030F` theme/background, landscape, version 1.01 (code 1). `app/build.gradle`: `compileSdkVersion 34`, `minSdkVersion 32`, `targetSdkVersion 34` (with `//noinspection ExpiredTargetSdkVersion`), AGP 8.9.1; `build.gradle` uses `mavenCentral()` (no `jcenter()`). `.well-known/assetlinks.json`: `namespace: "android_app"`, package `com.newearthgames.spaceballs`, SHA-256 fingerprint. |
 | Preflight checker | `npm run store:check -- https://spaceballsballs.netlify.app/ com.newearthgames.spaceballs "<SHA256 fingerprint>"` runs `scripts/store-release-check.mjs` against the deployed site (HTTPS, gate/no-landing, manifest, icons incl. maskable + monochrome, sw, privacy, assetlinks package/fingerprint, dev/Bubblewrap file leak checks). |
 | Tests | `npm.cmd test` (72+ suites incl. `launch-gate`, `pwa`, `store-release`). |
 
@@ -144,8 +144,8 @@ Key answers: app name `SpaceBalls`, package id `com.zeusballzak.spaceballs`, **H
   "maskableIconUrl": "https://<domain>/icons/icon-512-maskable.png",
   "webManifestUrl": "https://<domain>/manifest.webmanifest",
   "signingKey": { "path": "C:/Users/Edward David/source/SpaceBalls-quest-pwa/android.keystore", "alias": "android" },
-  "appVersion": "2.1.0",
-  "appVersionName": "2.1.0",
+  "appVersion": "1.01",
+  "appVersionName": "1.01",
   "appVersionCode": 1,
   "fallbackType": "customtabs",
   "features": {},
@@ -249,7 +249,7 @@ ovr-platform-util upload-quest-build `
   --app-id <HORIZON_APP_ID> --app-secret <APP_SECRET> `
   --apk app-release-signed.apk `
   --channel ALPHA --age-group TEENS_AND_ADULTS `
-  --notes "SpaceBalls 2.1.0 — direct mixed-reality launch" --disable-progress-bar
+  --notes "SpaceBalls 1.01 — direct mixed-reality launch" --disable-progress-bar
 ```
 
 - Channels: `ALPHA` / `BETA` / `RC` (invite testers by email/alias/URL) → `STORE` (Production) when
