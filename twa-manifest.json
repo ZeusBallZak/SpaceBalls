@@ -17,6 +17,8 @@
   "enableXRScene": true,
   "startUrl": "/",
   "iconUrl": "https://spaceballsballs.netlify.app/icons/icon-512.png",
+  "maskableIconUrl": "https://spaceballsballs.netlify.app/icons/icon-512-maskable.png",
+  "monochromeIconUrl": "https://spaceballsballs.netlify.app/icons/icon-48-monochrome.png",
   "splashScreenFadeOutDuration": 300,
   "signingKey": {
     "path": "C:\\Users\\User\\source\\SpaceBalls-quest-pwa\\android.keystore",

@@ -8,6 +8,7 @@
   "orientation": "landscape",
   "background_color": "#05030f",
   "theme_color": "#05030f",
+  "theme_color_dark": "#000000",
   "description": "SpaceBalls is a WebXR mixed-reality planet shooter: 156 weapons, 32 living worlds, physics-driven destruction and real-room occlusion on Meta Quest.",
   "lang": "en",
   "categories": ["games", "entertainment"],

@@ -1485,14 +1485,16 @@ function initApp(gl) {
   // shown while starting, when mixed reality cannot start, or after the player
   // exits the session. Meta's WebXR PWA guide: an immersive app
   // (`horizonOSAppMode: "immersive"`) must call navigator.xr.requestSession()
-  // right after page load, with no 2D landing page. The installed TWA (Meta
-  // Horizon Store app, ALPHA/BETA channel, or an adb-sideloaded signed APK)
-  // is detected from its launch signals — standalone/fullscreen display mode
-  // or the `android-app://` TWA referrer — because the Digital Goods service
-  // (`window.getDigitalGoodsService`) is only exposed to PWAs installed from
-  // the Meta Horizon Store, not to sideloaded builds. In a regular browser
-  // tab the gate offers the Enter Mixed Reality button (the tap supplies the
-  // user activation requestSession needs there).
+  // right after page load, with no 2D landing page. Meta's guide checks the
+  // Digital Goods service (`window.getDigitalGoodsService`) to confirm PWA
+  // scope; it is only exposed to PWAs installed from the Meta Horizon Store
+  // (including ALPHA/BETA channels), so installed TWAs — including
+  // adb-sideloaded signed APKs — are also detected from their launch signals:
+  // standalone/fullscreen display mode or the `android-app://` TWA referrer.
+  // All three signals are checked by the inline bootstrap in index.html and
+  // by the startup routine below. In a regular browser tab the gate offers
+  // the Enter Mixed Reality button (the tap supplies the user activation
+  // requestSession needs there).
   function showLaunchGate(status) {
     if (status !== undefined) ui.supportMsg.textContent = status;
     ui.launchGate.classList.remove('hidden');

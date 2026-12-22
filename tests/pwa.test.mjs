@@ -87,6 +87,7 @@ await test('manifest.webmanifest is a valid installable WebXR PWA manifest with 
   assert.ok(['./', '/'].includes(manifest.start_url), 'start_url is the app root (direct mixed-reality launch)');
   assert.ok(['./', '/'].includes(manifest.id), 'manifest id');
   assert.equal(manifest.theme_color, '#05030f');
+  assert.equal(manifest.theme_color_dark, '#000000');
   assert.equal(manifest.background_color, '#05030f');
   assert.equal(manifest.orientation, 'landscape');
   assert.ok(typeof manifest.description === 'string' && manifest.description.length >= 30 && manifest.description.length <= 300, 'store-friendly description');
@@ -129,7 +130,7 @@ await test('sw.js: shell precache covers every src/*.js + app files, versioned c
   const m = sw.match(/const SHELL = \[([\s\S]*?)\];/);
   assert.ok(m, 'SHELL array');
   const shell = [...m[1].matchAll(/'([^']+)'/g)].map((x) => x[1]);
-  for (const core of ['./', './index.html', './style.css', './privacy.html', './manifest.webmanifest', './icons/icon-192.png', './icons/icon-512.png', './icons/icon-512-maskable.png']) {
+  for (const core of ['./', './index.html', './style.css', './privacy.html', './manifest.webmanifest', './icons/icon-192.png', './icons/icon-512.png', './icons/icon-512-maskable.png', './icons/icon-48-monochrome.png']) {
     assert.ok(shell.includes(core), 'SHELL includes ' + core);
   }
   const srcFiles = fs.readdirSync(path.join(root, 'src')).filter((f) => f.endsWith('.js')).sort();
@@ -303,6 +304,7 @@ await test('store-installed WebXR PWA auto-launch: getDigitalGoodsService + imme
   assert.ok(main.includes('function launchIntoMR() {') && main.includes('function showLaunchGate(status) {'), 'launch gate helpers');
   // Immediate pre-request in index.html (before the module graph loads) + consumption in xr.js.
   assert.ok(html.includes('window.__sballsXrBoot = boot') && html.includes("navigator.xr.requestSession('immersive-ar', withDepth)"), 'index.html inline bootstrap requests immersive-ar during HTML parsing for installed TWA launches');
+  assert.ok(html.includes("var pwa = typeof window.getDigitalGoodsService === 'function';") && html.includes('!(pwa || standalone || twaRef)') && html.includes('navigator.onLine === false'), 'inline bootstrap checks Digital Goods (Meta guide), standalone/referrer TWA signals and skips offline requests');
   assert.ok(xr.includes('window.__sballsXrBoot') && xr.includes('session = await boot.promise') && xr.includes('window.__sballsXrBoot = null;'), 'XRSessionController consumes the pre-requested session once');
   assert.ok(xr.indexOf("navigator.xr.requestSession('immersive-ar', withDepth)") > xr.indexOf('boot.promise'), 'xr.js falls back to its own requestSession only if no pre-requested session exists');
   const bootStart = main.indexOf('(async () => {', main.indexOf('function launchIntoMR()'));

@@ -14,12 +14,12 @@
 //
 // BUMP CACHE_VERSION on every deploy so old caches are purged.
 const CACHE_PREFIX = 'spaceballs-';
-const CACHE_VERSION = 'v1.01-3';
+const CACHE_VERSION = 'v1.01-4';
 const CACHE_NAME = CACHE_PREFIX + CACHE_VERSION;
 
 const SHELL = [
   './', './index.html', './style.css', './privacy.html', './manifest.webmanifest',
-  './icons/icon-192.png', './icons/icon-512.png', './icons/icon-512-maskable.png',
+  './icons/icon-192.png', './icons/icon-512.png', './icons/icon-512-maskable.png', './icons/icon-48-monochrome.png',
   './src/abundance.js', './src/ascension.js', './src/audio.js', './src/beer.js', './src/boomerang.js', './src/buzzswarm.js',
   './src/cert-gen.js', './src/charlie.js', './src/comeoverhere.js', './src/comets.js', './src/cubeworld.js', './src/cupid.js',
   './src/dance.js', './src/debris.js', './src/depth.js', './src/disco.js', './src/duallasers.js', './src/dumpling.js',

@@ -56,6 +56,7 @@ export class XRSessionController {
           /* session already gone */
         }
       }
+      this.cancelHitTestSources();
       const cb = this.onEnd;
       this.session = null;
       if (cb) cb();
@@ -153,6 +154,18 @@ export class XRSessionController {
     return session;
   }
 
+  cancelHitTestSources() {
+    const cancel = (source) => {
+      if (source && typeof source.cancel === 'function') {
+        try { source.cancel(); } catch (_) { /* session already ended */ }
+      }
+    };
+    cancel(this.viewerHitSource);
+    this.viewerHitSource = null;
+    for (const source of this.controllerHitSources.values()) cancel(source);
+    this.controllerHitSources.clear();
+  }
+
   refreshControllerSources() {
     const session = this.session;
     if (!session || !session.inputSources) return;
@@ -166,7 +179,13 @@ export class XRSessionController {
           session
             .requestHitTestSource({ space: src.targetRaySpace })
             .then((source) => {
-              if (this.session === session) this.controllerHitSources.set(src, source);
+              // The input source may have disappeared (or the session ended)
+              // while the request was pending: drop/cancel the stale source.
+              if (this.session === session && this.controllerHitSources.has(src)) {
+                this.controllerHitSources.set(src, source);
+              } else if (source && typeof source.cancel === 'function') {
+                try { source.cancel(); } catch (_) { /* ignore */ }
+              }
             })
             .catch(() => {});
         } catch (_) {
@@ -175,7 +194,13 @@ export class XRSessionController {
       }
     }
     for (const src of Array.from(this.controllerHitSources.keys())) {
-      if (!live.has(src)) this.controllerHitSources.delete(src);
+      if (!live.has(src)) {
+        const source = this.controllerHitSources.get(src);
+        this.controllerHitSources.delete(src);
+        if (source && typeof source.cancel === 'function') {
+          try { source.cancel(); } catch (_) { /* ignore */ }
+        }
+      }
     }
   }
 

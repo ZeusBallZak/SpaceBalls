@@ -7,15 +7,21 @@
 // Uses Android build-tools aapt + apksigner (auto-found under
 // %USERPROFILE%/.bubblewrap/android_sdk/build-tools or $ANDROID_HOME) to verify
 // that the signed TWA APK satisfies Meta Horizon Store upload validation for an
-// immersive WebXR PWA:
+// immersive WebXR PWA (VRC.Quest.Packaging.1/2/4/5/6 + "Application Manifests
+// for Release Builds" + VRC.Quest.Functional.14):
 //   - package com.newearthgames.spaceballs, versionCode / versionName present
-//   - minSdk 29-34 (32), targetSdk 34, compileSdk 34 (in app/build.gradle)
-//   - android.hardware.vr.headtracking required=true (immersive)
-//   - <category android:name="com.oculus.intent.category.VR"/> in the launcher filter
-//   - <meta-data android:name="horizonos.pwa.APP_MODE" android:value="immersive"/>
-//   - <meta-data android:name="com.oculus.supportedDevices" ...> lists quest3
-//   - com.oculus.permission.USE_SCENE, android:networkSecurityConfig
-//   - debuggable false / absent, installLocation auto (or absent)
+//   - minSdk 29-34 (32 recommended), targetSdk 34, compileSdk 34 (app/build.gradle)
+//   - <manifest android:installLocation="auto">
+//   - <uses-feature android.hardware.vr.headtracking required="true" version="1">
+//   - com.oculus.permission.USE_SCENE (and HAND_TRACKING)
+//   - <application android:networkSecurityConfig="@xml/network_security_config">
+//   - <meta-data android:name="com.oculus.supportedDevices" ...> lists quest3 + quest3s
+//   - <meta-data android:name="com.oculus.ossplash.background" value="passthrough-contextual">
+//   - LauncherActivity: android:excludeFromRecents="true"
+//   - LauncherActivity: <meta-data android:name="horizonos.pwa.APP_MODE" android:value="immersive"/>
+//     (literal or a string resource such as @string/horizonOSAppMode resolved from resources)
+//   - LauncherActivity MAIN/LAUNCHER intent filter has <category android:name="com.oculus.intent.category.VR"/>
+//   - debuggable false / absent
 //   - APK Signature Scheme v2 verified; signer SHA-256 matches .well-known/assetlinks.json
 //   - 64-bit compatible (no 32-bit-only native libraries), APK < 1 GB
 // Exit codes: 0 all pass, 1 failures, 2 usage / missing build-tools / unreadable APK.
@@ -25,6 +31,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { parseTree, parseResources } from './lib/apk-parse.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const args = process.argv.slice(2);
@@ -75,7 +82,59 @@ if (badging.error || !/package: name=/.test(badging.out)) {
   process.exit(2);
 }
 const tree = run(aapt, ['dump', 'xmltree', apk, 'AndroidManifest.xml']);
+const resDump = run(aapt, ['dump', '--values', 'resources', apk]);
 const sig = fs.existsSync(apksigner) ? run(apksigner, ['verify', '--verbose', '--print-certs', apk]) : { status: -1, out: 'apksigner not found' };
+
+const doc = parseTree(tree.out || '');
+const resources = parseResources(resDump.out || '');
+const manifest = doc.children.find((n) => n.name === 'manifest') || null;
+const application = manifest ? manifest.children.find((n) => n.name === 'application') : null;
+const childrenOf = (node, name) => (node ? node.children.filter((c) => c.name === name) : []);
+const allOf = (node, name, out = []) => {
+  if (!node) return out;
+  for (const c of node.children) {
+    if (c.name === name) out.push(c);
+    allOf(c, name, out);
+  }
+  return out;
+};
+const attrStr = (node, key) => { const a = node && node.attrs[key]; return a ? a.str : null; };
+const attrId = (node, key) => { const a = node && node.attrs[key]; return a ? (a.ref || a.str || '') : ''; };
+const attrBool = (node, key) => {
+  const a = node && node.attrs[key];
+  if (!a) return null;
+  if (a.str != null) return /^true$/i.test(a.str);
+  if (a.num != null) return a.num !== 0n;
+  return null;
+};
+const attrInt = (node, key) => {
+  const a = node && node.attrs[key];
+  if (!a) return null;
+  if (a.str != null && /^-?\d+$/.test(a.str)) return Number(a.str);
+  if (a.num != null) return Number(a.num);
+  return null;
+};
+const resolveStr = (node, key) => {
+  const a = node && node.attrs[key];
+  if (!a) return null;
+  if (a.str != null) return a.str;
+  if (a.ref) {
+    const r = resources.get(a.ref);
+    if (r && r.str != null) return r.str;
+  }
+  return null;
+};
+const resolveName = (node, key) => {
+  const a = node && node.attrs[key];
+  if (!a) return '';
+  if (a.str != null) return a.str;
+  if (a.ref) {
+    const r = resources.get(a.ref);
+    if (r && r.name) return r.name;
+  }
+  return a.ref || '';
+};
+const metaData = (parent, name) => childrenOf(parent, 'meta-data').find((n) => attrStr(n, 'name') === name) || null;
 
 let passed = 0, failed = 0;
 const check = (ok, name, detail) => {
@@ -105,30 +164,86 @@ check(targetSdk === 34, 'targetSdkVersion is 34 (required for new immersive apps
 }
 
 // ---- AndroidManifest.xml ----
-const T = tree.out || '';
-check(/com\.oculus\.intent\.category\.VR/.test(T), 'launcher intent filter has com.oculus.intent.category.VR (immersive)');
-{
-  const m = T.match(/horizonos\.pwa\.APP_MODE[\s\S]{0,200}/);
-  const ok = !!m && /immersive/.test(m[0]);
-  check(ok, 'horizonos.pwa.APP_MODE = immersive meta-data', m ? m[0].split('\n').slice(1, 4).join(' ').replace(/\s+/g, ' ').slice(0, 90) : 'missing');
-}
-{
-  const m = T.match(/com\.oculus\.supportedDevices[\s\S]{0,220}/);
-  const ok = !!m && /quest3/.test(m[0]);
-  check(ok, 'com.oculus.supportedDevices lists quest3 (and quest3s)', m ? m[0].split('\n').slice(1, 5).join(' ').replace(/\s+/g, ' ').slice(0, 110) : 'missing');
-}
-{
-  const m = T.match(/android\.hardware\.vr\.headtracking[\s\S]{0,360}/);
-  const ok = !!m && /required[^\n]*true|0xffffffff/.test(m[0]);
-  check(ok, 'android.hardware.vr.headtracking declared required for immersive apps', m ? 'present' : 'missing');
-}
-check(/com\.oculus\.permission\.USE_SCENE/.test(T), 'com.oculus.permission.USE_SCENE permission (mixed reality scene)');
-check(/networkSecurityConfig/.test(T), 'android:networkSecurityConfig present on <application> (VRC.Quest.Packaging.4)');
-check(!/debuggable[^\n]*0xffffffff/.test(T) && !/debuggable[^\n]*true/.test(T), 'release build (android:debuggable not true)');
-{
-  const m = T.match(/installLocation[^\n]*/);
-  const ok = !m || /auto|0x0\b|\b0\b/.test(m[0]);
-  check(ok, 'installLocation auto (or default)', m ? m[0].trim() : 'default auto');
+if (!manifest) {
+  check(false, 'AndroidManifest.xml parsed from aapt dump xmltree');
+} else {
+  // <manifest android:installLocation="auto">
+  {
+    const loc = manifest.attrs.installLocation;
+    const ok = !!loc && (loc.str === 'auto' || (loc.str == null && attrInt(manifest, 'installLocation') === 0));
+    check(ok, 'android:installLocation="auto" on <manifest>', loc ? (loc.str || String(attrInt(manifest, 'installLocation'))) : 'missing');
+  }
+
+  // headtracking uses-feature: required=true + version=1
+  {
+    const feat = childrenOf(manifest, 'uses-feature').find((n) => /android\.hardware\.vr\.headtracking/.test(attrStr(n, 'name') || ''));
+    const req = feat ? attrBool(feat, 'required') : null;
+    const ver = feat ? attrInt(feat, 'version') : null;
+    check(!!feat && req === true && ver === 1, 'android.hardware.vr.headtracking required=true version=1 (immersive)', feat ? ('required=' + req + ' version=' + ver) : 'missing');
+  }
+
+  // permissions
+  {
+    const perms = childrenOf(manifest, 'uses-permission').map((n) => attrStr(n, 'name') || '');
+    check(perms.includes('com.oculus.permission.USE_SCENE'), 'com.oculus.permission.USE_SCENE permission (mixed reality scene)', perms.includes('com.oculus.permission.USE_SCENE') ? 'present' : 'missing');
+    check(perms.includes('com.oculus.permission.HAND_TRACKING'), 'com.oculus.permission.HAND_TRACKING permission (hand tracking)', perms.includes('com.oculus.permission.HAND_TRACKING') ? 'present' : 'missing');
+  }
+
+  if (!application) {
+    check(false, '<application> element present in AndroidManifest.xml');
+  } else {
+    // networkSecurityConfig="@xml/network_security_config"
+    {
+      const nsc = application.attrs.networkSecurityConfig;
+      const target = nsc ? resolveName(application, 'networkSecurityConfig') : '';
+      const ok = !!nsc && (/network_security_config/.test(target) || (nsc.str || '').includes('network_security_config'));
+      const shown = nsc ? (nsc.str || target || nsc.ref || 'present') : 'missing';
+      check(ok, 'android:networkSecurityConfig points to @xml/network_security_config (VRC.Quest.Packaging.4)', shown);
+    }
+
+    // supportedDevices: quest3 + quest3s
+    {
+      const md = metaData(application, 'com.oculus.supportedDevices');
+      const val = md ? (resolveStr(md, 'value') || attrStr(md, 'value') || '') : '';
+      const tokens = val.split('|').map((s) => s.trim()).filter(Boolean);
+      const ok = tokens.includes('quest3') && tokens.includes('quest3s');
+      check(ok, 'com.oculus.supportedDevices lists quest3 and quest3s', val || 'missing');
+    }
+
+    // passthrough loading screen (VRC.Quest.Functional.14)
+    {
+      const md = metaData(application, 'com.oculus.ossplash.background');
+      const val = md ? (resolveStr(md, 'value') || attrStr(md, 'value') || '') : '';
+      check(val === 'passthrough-contextual', 'com.oculus.ossplash.background = passthrough-contextual (passthrough loading screen)', val || 'missing');
+    }
+
+    // debuggable false / absent
+    {
+      const dbg = application.attrs.debuggable;
+      const ok = !dbg || attrBool(application, 'debuggable') === false;
+      check(ok, 'release build (android:debuggable not true)', dbg ? (attrBool(application, 'debuggable') ? 'debuggable=true' : 'debuggable=false') : 'absent');
+    }
+
+    // LauncherActivity: excludeFromRecents, APP_MODE, MAIN/LAUNCHER/VR filter
+    const launcher = childrenOf(application, 'activity').find((n) => /(?:^|[./])LauncherActivity$/.test(attrStr(n, 'name') || ''));
+    if (!launcher) {
+      check(false, 'LauncherActivity declared in AndroidManifest.xml');
+    } else {
+      const excl = attrBool(launcher, 'excludeFromRecents');
+      check(excl === true, 'LauncherActivity android:excludeFromRecents="true"', excl === null ? 'missing' : String(excl));
+
+      const modeMd = metaData(launcher, 'horizonos.pwa.APP_MODE');
+      const modeVal = modeMd ? resolveStr(modeMd, 'value') : null;
+      const modeRaw = modeMd ? ((modeMd.attrs.value && modeMd.attrs.value.raw) || '') : '';
+      check(modeVal === 'immersive', 'horizonos.pwa.APP_MODE = immersive meta-data', modeMd ? (modeVal || modeRaw || 'unresolved') : 'missing');
+
+      const filters = childrenOf(launcher, 'intent-filter');
+      const launcherFilter = filters.find((f) => childrenOf(f, 'category').some((c) => attrStr(c, 'name') === 'android.intent.category.LAUNCHER'));
+      const hasMain = !!launcherFilter && childrenOf(launcherFilter, 'action').some((a) => attrStr(a, 'name') === 'android.intent.action.MAIN');
+      const hasVr = !!launcherFilter && childrenOf(launcherFilter, 'category').some((c) => attrStr(c, 'name') === 'com.oculus.intent.category.VR');
+      check(hasMain && hasVr, 'LauncherActivity MAIN/LAUNCHER intent filter has com.oculus.intent.category.VR (immersive)', !launcherFilter ? 'no LAUNCHER filter' : ('MAIN=' + hasMain + ' VR=' + hasVr));
+    }
+  }
 }
 
 // ---- signature + assetlinks ----
@@ -152,9 +267,10 @@ check(sig.status === 0 && /Verified using v2 scheme[^:]*:\s*true/.test(sig.out),
 const gradlePath = path.join(root, 'app', 'build.gradle');
 if (fs.existsSync(gradlePath)) {
   const g = fs.readFileSync(gradlePath, 'utf8');
-  check(/compileSdkVersion\s+34/.test(g), 'repo app/build.gradle compileSdkVersion 34');
-  check(/minSdkVersion\s+32/.test(g), 'repo app/build.gradle minSdkVersion 32');
-  check(/targetSdkVersion\s+34/.test(g), 'repo app/build.gradle targetSdkVersion 34');
+  check(/compileSdk(?:Version)?\s*(?:=\s*)?34/.test(g), 'repo app/build.gradle compileSdkVersion 34');
+  check(/minSdk(?:Version)?\s*(?:=\s*)?32/.test(g), 'repo app/build.gradle minSdkVersion 32');
+  check(/targetSdk(?:Version)?\s*(?:=\s*)?34/.test(g), 'repo app/build.gradle targetSdkVersion 34');
+  check(/resValue\s+["']string["']\s*,\s*["']horizonOSAppMode["']\s*,\s*["']immersive["']/.test(g), "repo app/build.gradle resValue horizonOSAppMode 'immersive'");
   check(!/jcenter\(\)/.test(g), 'repo app/build.gradle has no jcenter()');
 }
 const twaPath = path.join(root, 'twa-manifest.json');
@@ -162,7 +278,7 @@ if (fs.existsSync(twaPath)) {
   try {
     const twa = JSON.parse(fs.readFileSync(twaPath, 'utf8'));
     check(twa.horizonOSAppMode === 'immersive' && twa.isMetaQuest === true, 'repo twa-manifest.json: isMetaQuest + horizonOSAppMode immersive');
-    if (String(twa.applicationId || '0') === '0') console.log('NOTE  twa-manifest.json applicationId is "0" — use your numeric Horizon App ID for the Store build.');
+    if (String(twa.applicationId || '0') === '0') console.log('NOTE  twa-manifest.json applicationId is "0" — fine for sideloading / no-IAP builds; set your numeric Horizon App ID for Store/IAP builds.');
   } catch (_) {}
 }
 

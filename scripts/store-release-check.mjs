@@ -90,6 +90,7 @@ async function main() {
   report(!html.includes('id="landing"') && !html.includes('landing.js'), 'no landing/intro page or landing.js on the deployed root');
   report(!html.includes('btn-preview') && !html.includes('btn-leave-preview'), 'no desktop preview buttons');
   report(html.includes('<script type="module" src="./src/main.js"></script>'), 'main.js module referenced');
+  report(html.includes('window.__sballsXrBoot') && html.includes("typeof window.getDigitalGoodsService === 'function'"), 'root has the inline WebXR PWA launch bootstrap (Digital Goods / installed TWA signals)');
 
   // 2) Manifest.
   const manRes = await get(BASE + '/manifest.webmanifest');

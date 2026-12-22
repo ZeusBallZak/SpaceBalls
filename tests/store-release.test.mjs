@@ -83,6 +83,7 @@ await test('store preflight passes on a correctly deployed site (manifest, icons
     assert.equal(r.code, 0, 'preflight exits 0\n' + r.out);
     assert.ok(r.out.includes('PASS  root has the compact #launch-gate'), 'gate present');
     assert.ok(r.out.includes('PASS  no landing/intro page or landing.js on the deployed root'), 'no landing page');
+    assert.ok(r.out.includes('PASS  root has the inline WebXR PWA launch bootstrap'), 'inline launch bootstrap deployed');
     assert.ok(r.out.includes('PASS  assetlinks.json authorizes package ' + PKG), 'package verified');
     assert.ok(r.out.includes('PASS  assetlinks.json lists the signing certificate SHA-256 fingerprint'), 'fingerprint verified');
     assert.ok(r.out.includes('PASS  not deployed: /icons/Designer.png'), 'source artwork not deployed');
@@ -177,7 +178,9 @@ await test('Bubblewrap project in the repo is release-ready (immersive mode, SDK
   assert.equal(twa.appVersion, '1.01', 'twa-manifest appVersion 1.01');
   assert.equal(twa.appVersionName, '1.01', 'twa-manifest appVersionName 1.01');
   assert.ok(/versionName "1\.01"/.test(g), 'app/build.gradle versionName 1.01');
-  assert.ok(read('sw.js').includes("const CACHE_VERSION = 'v1.01-3';"), 'service worker cache version v1.01-3');
+  assert.ok(read('sw.js').includes("const CACHE_VERSION = 'v1.01-4';"), 'service worker cache version v1.01-4');
+  assert.equal(twa.maskableIconUrl, 'https://spaceballsballs.netlify.app/icons/icon-512-maskable.png', 'twa maskable + monochrome icon URLs');
+  assert.equal(twa.monochromeIconUrl, 'https://spaceballsballs.netlify.app/icons/icon-48-monochrome.png');
   assert.ok(read('STORE_RELEASE.md').includes('version 1.01') && !read('STORE_RELEASE.md').includes('2.1.0'), 'release guide documents 1.01');
   // Build cache must stay untracked; signing keys never committed.
   const gi = read('.gitignore');

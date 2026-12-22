@@ -80,21 +80,26 @@
   </div>
 
   <!-- Immediate WebXR bootstrap (Meta WebXR PWA guide: call requestSession
-       right after page load, no landing page). In an installed TWA (store PWA
-       or sideloaded signed APK: standalone/fullscreen display mode or an
-       android-app:// referrer) this inline classic script requests the
-       immersive-ar session during HTML parsing — BEFORE the ES module graph
-       (src/main.js + its ~70 imports) has finished loading — so the headset
-       enters mixed reality as early as possible. main.js / XRSessionController
-       consumes the pending session (window.__sballsXrBoot) and attaches the
-       WebGL layer; in a normal browser tab this script does nothing. -->
+       right after page load, with no landing page; check the Digital Goods
+       service `window.getDigitalGoodsService` to confirm PWA scope). In an
+       installed TWA (store PWA or sideloaded signed APK: Digital Goods service,
+       standalone/fullscreen display mode, or an android-app:// referrer) this
+       inline classic script requests the immersive-ar session during HTML
+       parsing — BEFORE the ES module graph (src/main.js + its ~70 imports) has
+       finished loading — so the headset enters mixed reality as early as
+       possible. main.js / XRSessionController consumes the pending session
+       (window.__sballsXrBoot) and attaches the WebGL layer; in a normal browser
+       tab this script does nothing. -->
   <script>
     (function () {
       try {
         var mm = window.matchMedia;
+        var pwa = typeof window.getDigitalGoodsService === 'function';
         var standalone = typeof mm === 'function' && (mm('(display-mode: standalone)').matches || mm('(display-mode: fullscreen)').matches);
         var twaRef = typeof document.referrer === 'string' && document.referrer.indexOf('android-app://') === 0;
-        if (!(standalone || twaRef) || !navigator.xr || typeof navigator.xr.requestSession !== 'function') return;
+        if (!(pwa || standalone || twaRef) || !window.isSecureContext || navigator.onLine === false) return;
+        if (!navigator.xr || typeof navigator.xr.requestSession !== 'function') return;
+        if (window.__sballsXrBoot) return;
         var overlay = document.getElementById('xr-overlay');
         if (overlay) overlay.classList.remove('hidden');
         var optional = ['hit-test', 'local-floor', 'hand-tracking'];

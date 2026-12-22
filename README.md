@@ -1092,16 +1092,16 @@ npm start
 ```
 
 > **Direct mixed-reality launch (no landing page, no desktop preview):** the marketing intro page and
-> its backdrop script were **removed** ? `#launch-gate` is the only 2D screen. In a store-installed
-> WebXR PWA (`window.getDigitalGoodsService` exposed + `immersive-ar` supported) SpaceBalls requests
-> the `immersive-ar` session right after page load and runs straight in mixed reality, as required
-> for immersive apps on the Meta Horizon Store (the app-icon tap counts as user activation). In a
-> regular browser tab on a headset the gate offers **Enter Mixed Reality** (the tap supplies user
-> activation); on a browser without `immersive-ar` it explains that Meta Quest 3 / 3S in Meta Quest
-> Browser is required. The gate also shows offline notices, session-start errors and a retry button
-> after the session ends. Desktop preview is disabled (`DESKTOP_PREVIEW_ENABLED = false`). See
+> its backdrop script were **removed** - `#launch-gate` is the only 2D screen. An installed TWA
+> (`window.getDigitalGoodsService` exposed per Meta's WebXR PWA guide, standalone/fullscreen display
+> mode, or an `android-app://` referrer) has `index.html`'s inline bootstrap request the `immersive-ar`
+> session immediately on launch, and `src/main.js` / `src/xr.js` consume it, so SpaceBalls runs
+> straight in mixed reality (the app-icon tap counts as user activation). In a regular browser tab on
+> a headset the gate offers **Enter Mixed Reality** (the tap supplies user activation); on a browser
+> without `immersive-ar` it explains that Meta Quest 3 / 3S in Meta Quest Browser is required. The
+> gate also shows offline notices, session-start errors and a retry button after the session ends.
+> Desktop preview is disabled (`DESKTOP_PREVIEW_ENABLED = false`). See
 > [`STORE_RELEASE.md`](STORE_RELEASE.md) for the release checklist.
-
 `npm start` launches **two** listeners and prints the addresses to use:
 
 | Listener | Default URL | Purpose |
@@ -1278,23 +1278,23 @@ The repository-side pieces are already in place:
 
 | File | Purpose |
 | --- | --- |
-| `manifest.webmanifest` | Installable PWA manifest: `name`/`short_name` SpaceBalls, relative `id`/`scope`/`start_url` (`./`) so it works at a domain root and on project subpaths, `display: standalone`, `orientation: landscape`, deep-space `#05030f` theme/background, `icons`: `icons/icon-192.png`, `icons/icon-512.png` (`any`) and `icons/icon-512-maskable.png` (`maskable`). |
-| `index.html` + `style.css` | Minimal mixed-reality shell: the compact **`#launch-gate`** (the only 2D screen: icon, SPACEBALLS title, `Mixed Reality ? Meta Quest 3 / 3S`, status line, error box, **Enter Mixed Reality** retry button, privacy-policy link), the in-headset DOM-overlay HUD (`#xr-overlay`) and the hidden dormant desktop HUD. **All landing/intro page markup, styles and `src/landing.js` were removed**; the Desktop Preview / Leave preview buttons are gone. |
+| `manifest.webmanifest` | Installable PWA manifest: `name`/`short_name` SpaceBalls, root `id`/`scope`/`start_url` (`/`), `display: standalone`, `orientation: landscape`, deep-space `#05030f` theme/background, `theme_color_dark: #000000`, `icons`: `icons/icon-192.png`, `icons/icon-512.png` (`any`), `icons/icon-512-maskable.png` (`maskable`) and `icons/icon-48-monochrome.png` (`monochrome`). |
+| `index.html` + `style.css` | Minimal mixed-reality shell: the compact **`#launch-gate`** (the only 2D screen: icon, SPACEBALLS title, `Mixed Reality - Meta Quest 3 / 3S`, status line, error box, **Enter Mixed Reality** retry button, privacy-policy link), an inline XR bootstrap script that requests `immersive-ar` during HTML parsing for installed TWA launches (Digital Goods service / standalone display mode / `android-app://` referrer; skipped when offline or insecure), the in-headset DOM-overlay HUD (`#xr-overlay`) and the hidden dormant desktop HUD. **All landing/intro page markup, styles and `src/landing.js` were removed**; the Desktop Preview / Leave preview buttons are gone. |
 | `icons/icon-*.png` | Published icons (192, 512 `any`, 512 `maskable`) rendered from the designer artwork `icons/Designer.png` (1254?1254, full-bleed, fully opaque RGBA PNGs; `Designer.png` stays in the repo as source art but is excluded from deployment). The 512 px icon also serves as the 512?512 store listing icon. `scripts/generate-icons.mjs` (`npm run icons`) is only a procedural fallback and refuses to overwrite existing icons unless `--force` is passed. |
-| `sw.js` | Service worker (`spaceballs-v1.01-3`): precaches the app shell (HTML/CSS/manifest/privacy/icons + every `src/*.js`; no landing.js), purges older `spaceballs-*` caches on activate, `skipWaiting()` + `clients.claim()`. Navigations and shell files are **network-first** (a deploy is picked up immediately) with a cached `index.html` fallback offline; `audio/**` is **stale-while-revalidate**; `/api/`, `/tests/`, `/.well-known/` and `sw.js` are never intercepted. **Bump `CACHE_VERSION` on every deploy.** Registered best-effort on load from `src/main.js`. |
+| `sw.js` | Service worker (`spaceballs-v1.01-4`): precaches the app shell (HTML/CSS/manifest/privacy + all four manifest icons + every `src/*.js`; no landing.js), purges older `spaceballs-*` caches on activate, `skipWaiting()` + `clients.claim()`. Navigations and shell files are **network-first** (a deploy is picked up immediately) with a cached `index.html` fallback offline; `audio/**` is **stale-while-revalidate**; `/api/`, `/tests/`, `/.well-known/` and `sw.js` are never intercepted. **Bump `CACHE_VERSION` on every deploy.** Registered best-effort on load from `src/main.js`. |
 | `privacy.html` | Store-ready privacy policy linked from the launch gate: no accounts/ads/analytics, no personal data collected, passthrough camera/depth data processed on-device and never recorded or transmitted, on-device cache explanation, hosting logs, data deletion requests (public GitHub issue tracker), children, changes and contact sections. |
-| `src/main.js` | App modes `gate` / `xr` / `desktop` (dormant). **Direct mixed-reality launch**: installed TWA is detected from launch signals ? `matchMedia('(display-mode: standalone)')` / `fullscreen` or `document.referrer` starting with `android-app://` (covers the store WebXR PWA **and** adb-sideloaded signed APKs where `getDigitalGoodsService` may be undefined) ? and `launchIntoMR()` ? `enterXR()` requests `immersive-ar` immediately after page load with no feature-detection await and no tap (Meta WebXR PWA guide). A store-installed PWA without standalone display mode is also detected via `window.getDigitalGoodsService` + confirmed `immersive-ar` support. A regular browser tab with XR support shows the gate with **Enter Mixed Reality** (tap = user activation); without XR it explains Meta Quest 3 / 3S is required. If a session closes within 2.5 s of starting, the gate shows the Quest Browser v150 instant-teardown hint. **Desktop preview disabled** (`DESKTOP_PREVIEW_ENABLED = false`, no preview buttons/listeners/params). **Offline notice** + automatic retry on `online`; friendly error copy with detail + `adb reverse` hint only on `localhost`/`127.0.0.1`; hidden-session pause via `visibilitychange`. |
-| `src/xr.js` | `XRSessionController` takes an `onVisibility` callback, registers `visibilitychange` on the session (removed on `end`) and reports `session.visibilityState`. `start()` first consumes a session pre-requested by the index.html inline bootstrap (`window.__sballsXrBoot`), then falls back to its own `requestSession('immersive-ar')` attempts. |
-| `twa-manifest.json`, `app/build.gradle`, `build.gradle`, `settings.gradle`, `gradle.properties`, `gradlew`, `gradlew.bat` | Bubblewrap TWA project for `spaceballsballs.netlify.app` / `com.newearthgames.spaceballs`: `horizonOSAppMode: "immersive"`, `isMetaQuest: true`, `enableXRScene: true` (USE_SCENE), no Horizon Billing, `minSdkVersion: 32`, `compileSdkVersion 34` / `targetSdkVersion 34` with `//noinspection ExpiredTargetSdkVersion`, AGP 8.9.1 + `mavenCentral()` (no `jcenter()`), version 1.01. `.well-known/assetlinks.json` (namespace `android_app`, package `com.newearthgames.spaceballs`, SHA-256 fingerprint placeholder to verify against the signing keystore) is deployed at the origin root. `.gradle/` build cache and keystores are git-ignored. |
+| `src/main.js` | App modes `gate` / `xr` / `desktop` (dormant). **Direct mixed-reality launch**: installed TWA is detected from launch signals - `window.getDigitalGoodsService` (Meta WebXR PWA guide), `matchMedia('(display-mode: standalone)')` / `fullscreen`, or `document.referrer` starting with `android-app://` (covers the store WebXR PWA **and** adb-sideloaded signed APKs where Digital Goods may be absent) - and `launchIntoMR()` / `enterXR()` request `immersive-ar` immediately after page load with no feature-detection await and no tap. A store-installed PWA without standalone display mode is also detected via `window.getDigitalGoodsService` + confirmed `immersive-ar` support. A regular browser tab with XR support shows the gate with **Enter Mixed Reality** (tap = user activation); without XR it explains Meta Quest 3 / 3S is required. If a session closes within 2.5 s of starting, the gate shows the Quest Browser v150 instant-teardown hint. **Desktop preview disabled** (`DESKTOP_PREVIEW_ENABLED = false`, no preview buttons/listeners/params). **Offline notice** + automatic retry on `online`; friendly error copy with detail + `adb reverse` hint only on `localhost`/`127.0.0.1`; hidden-session pause via `visibilitychange`. |
+| `src/xr.js` | `XRSessionController` takes an `onVisibility` callback, registers `visibilitychange` on the session (removed on `end`) and reports `session.visibilityState`. `start()` first consumes a session pre-requested by the index.html inline bootstrap (`window.__sballsXrBoot`), then falls back to its own `requestSession('immersive-ar')` attempts. Cancels viewer/controller hit-test sources on session end and drops hit-test requests that resolve after their input source disappeared. |
+| `twa-manifest.json`, `app/build.gradle`, `build.gradle`, `settings.gradle`, `gradle.properties`, `gradlew`, `gradlew.bat` | Bubblewrap TWA project for `spaceballsballs.netlify.app` / `com.newearthgames.spaceballs`: `horizonOSAppMode: "immersive"`, `isMetaQuest: true`, `enableXRScene: true` (USE_SCENE), no Horizon Billing, `minSdkVersion: 32`, `maskableIconUrl` + `monochromeIconUrl`, `compileSdkVersion 34` / `targetSdkVersion 34` with `//noinspection ExpiredTargetSdkVersion`, `resValue horizonOSAppMode 'immersive'`, AGP 8.9.1 + `mavenCentral()` (no `jcenter()`), version 1.01. `scripts/patch-bubblewrap-project.mjs` adds the remaining Meta release-manifest entries (`installLocation="auto"`, `excludeFromRecents="true"`, `ossplash.background="passthrough-contextual"`, `supportedDevices`, `networkSecurityConfig`, `HAND_TRACKING`) after `bubblewrap update`. `.well-known/assetlinks.json` (namespace `android_app`, package `com.newearthgames.spaceballs`, SHA-256 fingerprint placeholder to verify against the signing keystore) is deployed at the origin root. `.gradle/` build cache and keystores are git-ignored. |
 | `netlify.toml` | Netlify build for `https://spaceballsballs.netlify.app/`: stages only the static PWA into `dist/` (index/style/privacy/manifest/sw, `src/`, `audio/`, four icon PNGs incl. monochrome, `.well-known/assetlinks.json`) and sets no-cache headers for `sw.js`, the manifest and assetlinks. |
 | `icons/icon-48-monochrome.png`, `store_icon.png` | Monochrome 48px manifest icon (deployed) and the 512x512 store listing icon artwork (kept in repo, excluded from the public host). |
 | `STORE_RELEASE.md` | Complete Meta Horizon Store release guide: deploy, preflight, organisation/app setup, keystore, Bubblewrap interactive + scripted `twa-manifest.json` (`horizonOSAppMode: "immersive"`), Gradle/manifest checks (`targetSdk 34`, `minSdk` 29?34), Digital Asset Links, sideload test, `ovr-platform-util upload-quest-build` (`--channel`, `--age-group`), DUC/age-group notes, store listing metadata + asset specs, VRC checklist, updates, security checks. |
 | `scripts/store-release-check.mjs` | Zero-dependency preflight for a deployed URL (`npm run store:check -- <baseUrl> [packageName] [sha256]`): HTTPS, root gate/no-landing/desktop checks, manifest content type + JSON + start/scope + 192/512/maskable PNG icons, `sw.js`/`privacy.html`, `/.well-known/assetlinks.json` package + fingerprint, and 404 checks for dev/signing/leaked files (`server.js`, `certs/key.pem`, `tests/?`, `package.json`, `README.md`, `scripts/?`, `android.keystore`, `icons/Designer.png`). |
 | `.vercelignore`, `vercel.json` | Vercel serves only the static game (also excludes the Bubblewrap/Android project files, `store_icon.png`, `manifest-checksum.txt` and `icons/Designer.png`) (dev server, tests, certs, scripts, docs, git metadata and `icons/Designer.png` ignored); headers mark `sw.js` as `no-cache` (`Service-Worker-Allowed: /`), `manifest.webmanifest` as `application/manifest+json`, and pre-configure `/.well-known/assetlinks.json`. |
-| `.github/workflows/pages.yml` | Optional GitHub Pages workflow that stages only the static game (`index.html`, `style.css`, `privacy.html`, `manifest.webmanifest`, `sw.js`, `src/`, `audio/`, the three published icon PNGs, plus `.well-known/` and `CNAME` when present) and deploys it. Enable under **Settings ? Pages ? Source: GitHub Actions**. |
+| `.github/workflows/pages.yml` | Optional GitHub Pages workflow that stages only the static game (`index.html`, `style.css`, `privacy.html`, `manifest.webmanifest`, `sw.js`, `src/`, `audio/`, the four published icon PNGs, plus `.well-known/` and `CNAME` when present) and deploys it. Enable under **Settings - Pages - Source: GitHub Actions**. |
 | `tests/launch-gate.test.mjs` | 3 tests: landing/intro code removed (no `#landing`, no `src/landing.js`, no landing CSS, no landing mode strings in `main.js`, no landing.js in the service-worker shell), minimal mixed-reality shell structure, launch-gate styles + balanced CSS. |
 | `tests/pwa.test.mjs` | 10 tests: (incl. TWA standalone/referrer detection + instant-teardown hint) manifest + opaque PNG icon validation, `sw.js` static checks and a VM run against mock Cache Storage, store-installed PWA auto-launch / browser-tab gate / offline / pause-resume wiring, Meta-only copy, privacy page, deployment files. |
-| `tests/store-release.test.mjs` | 3 tests: `store-release-check.mjs` against a mock deployed site (pass case, missing assetlinks / wrong fingerprint / leaked file failures) and release docs/config presence. |
+| `tests/store-release.test.mjs` | 4 tests: `store-release-check.mjs` against a mock deployed site (pass case, missing assetlinks / wrong fingerprint / leaked file failures) and release docs/config presence. |
 
 ### Packaging & publishing checklist (outside the repo)
 
@@ -1304,7 +1304,7 @@ The full step-by-step release guide lives in [`STORE_RELEASE.md`](STORE_RELEASE.
    or enable the GitHub Pages workflow). Exclude `tests/`, `certs/`, `server.js`, `scripts/`,
    `icons/Designer.png` ? the ignore files above already do this. Verify
    `https://<domain>/manifest.webmanifest` returns valid JSON, then run
-   `npm.cmd run store:check -- https://<domain> com.zeusballzak.spaceballs "<SHA-256>"`.
+   `npm.cmd run store:check -- https://<domain> com.newearthgames.spaceballs "<SHA-256>"`.
    - GitHub Pages note: a project site serves from `https://<user>.github.io/SpaceBalls/`, while
      Digital Asset Links must live at the **origin root** (`https://<host>/.well-known/assetlinks.json`),
      so use a custom domain (`CNAME`), a `<user>.github.io` user site, or Vercel/Cloudflare Pages for
@@ -1320,16 +1320,18 @@ The full step-by-step release guide lives in [`STORE_RELEASE.md`](STORE_RELEASE.
    cd C:\Users\Edward David\source\SpaceBalls-quest-pwa
    bubblewrap.cmd init --manifest=https://<domain>/manifest.webmanifest --metaquest
    #   app mode: immersive | Horizon Billing: No (no IAP) | create a new keystore and back it up
+   bubblewrap.cmd update
+   node C:\Users\Edward David\source\SpaceBalls\scripts\patch-bubblewrap-project.mjs . --bump
    $env:BUBBLEWRAP_KEYSTORE_PASSWORD="<PW>"; $env:BUBBLEWRAP_KEY_PASSWORD="<PW>"
-   bubblewrap.cmd update; bubblewrap.cmd build
+   bubblewrap.cmd build
+   node C:\Users\Edward David\source\SpaceBalls\scripts\check-apk.mjs app-release-signed.apk   # must print 0 failed
    bubblewrap.cmd fingerprint generateAssetLinks   # host the output at https://<domain>/.well-known/assetlinks.json
    adb install app-release-signed.apk              # launch from Unknown Sources: no URL bar, straight into MR
    ```
    (In PowerShell use `npm.cmd` / `bubblewrap.cmd` if script execution is disabled; the scripted
    non-TTY `twa-manifest.json` path is in `STORE_RELEASE.md`.) Review the generated project before
-   building: `twa-manifest.json` ? `horizonOSAppMode: "immersive"`; `app/build.gradle` ? `targetSdk = 34`
-   (with `//noinspection ExpiredTargetSdkVersion`) and `minSdkVersion` 29?34 (32 recommended); replace
-   any `jcenter()` with `mavenCentral()`.
+   building: `twa-manifest.json` -> `horizonOSAppMode: "immersive"`; `app/build.gradle` -> `targetSdk = 34`
+   (with `//noinspection ExpiredTargetSdkVersion`), `resValue horizonOSAppMode 'immersive'` and `minSdkVersion` 29-34 (32 recommended); replace any `jcenter()` with `mavenCentral()`. Run `patch-bubblewrap-project.mjs` after `update` so the manifest gets the Meta release entries and run `check-apk.mjs` before uploading.
 4. **Upload**: `ovr-platform-util upload-quest-build --app-id <id> --app-secret <secret> --apk
    app-release-signed.apk --channel ALPHA --age-group TEENS_AND_ADULTS --notes "?"` (or Meta Quest
    Developer Hub ? App Distribution ? Release Channels).
