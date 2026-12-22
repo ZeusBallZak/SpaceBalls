@@ -1343,6 +1343,30 @@ The full step-by-step release guide lives in [`STORE_RELEASE.md`](STORE_RELEASE.
 6. **Updating**: deploy the website ? the wrapper loads the live URL (bump `CACHE_VERSION` in
    `sw.js`). Only wrapper changes (name, icon, app mode, billing) need a new APK upload.
 
+### Store debugging workflow (Meta VR CLI in PowerShell, run inside the OpenCode app)
+
+The Meta Horizon Store validation, account checks and APK debugging for this release were done **from
+inside the OpenCode app using PowerShell** with **Meta VR CLI (`metavr`)** — not raw `adb` commands or
+manual dashboard queries:
+
+- **Docs search:** `metavr`'s Meta developer-docs tools (`vr_docs_search` / `vr_docs_get_page` in the
+  OpenCode metavr MCP) were used to verify WebXR PWA, Bubblewrap, manifest and VRC requirements.
+- **Auth / account / apps:** `metavr auth status`, `metavr store share orgs`,
+  `metavr store dist apps --org <ORG_ID>` — confirmed the developer account, org and app IDs
+  (`SpaceBalls` = `1541295329062888`, platform `ANDROID_6DOF`).
+- **Builds / submissions:** `metavr store dist channels --app-id 1541295329062888 --json` listed the
+  release channels and builds (ALPHA build 1, binary `1542285748963846`);
+  `metavr store submission validate --app-id 1541295329062888` listed submission blockers.
+- **APK validation:** `metavr tools install platform-utils` installed `ovr-platform-util` v211, then
+  from the same PowerShell session
+  `$env:APPDATA\metavr\tools\platform-utils\ovr-platform-util.exe upload-quest-build --app-id 1541295329062888 --token <metavr user token> --apk <file.apk> --channel ALPHA --validate --output-format json`
+  reproduced Meta's server-side upload validation errors without uploading (`UPLOADED_BUILD_NOT_SUPPORTED`
+  from Google Bubblewrap, certificate-changed, duplicate versionCode, targetSdk, missing VR category),
+  and `download-quest-build --build-id 1542285748963846` downloaded the ALPHA APK for inspection.
+- **Fixes + preflight:** `node scripts/check-apk.mjs <apk> --build-tools <android-sdk\build-tools\36.0.0>`
+  and `node scripts/patch-bubblewrap-project.mjs <project-dir> --bump` were run in the same OpenCode
+  PowerShell terminal. On Windows, use `npm.cmd` / `bubblewrap.cmd` if script execution is disabled.
+
 ## How the game works
 
 | File | Responsibility |
