@@ -355,6 +355,19 @@ After a build is uploaded to Production and submitted, Meta's App Submission pag
 
 ### Upload validation: "The build you are trying to upload is not supported by our platform"
 
+> **RESOLVED ROOT CAUSE (Dec 23, 2026): wrong Bubblewrap CLI — Google's instead of Meta's.**
+> This exact error came from building the APK with **Google's Bubblewrap** (`@bubblewrap/cli` /
+> PWABuilder-style template) instead of **Meta's `@meta-quest/bubblewrap-cli`**. Google's template
+> produces a legacy TWA (`com.google.androidbrowserhelper.*`, legacy `com.oculus.pwa.*` metadata,
+> `targetSdkVersion 36`, and **no** `horizonos.pwa.APP_MODE`, **no** `com.oculus.intent.category.VR`,
+> no `USE_SCENE`), which Meta's validator rejects as `UPLOADED_BUILD_NOT_SUPPORTED` ("The build that
+> you are trying to upload is not supported by our platform."). Switching to Meta's Bubblewrap CLI
+> (`npm.cmd install --global @meta-quest/bubblewrap-cli`, project generated with `--metaquest` /
+> `isMetaQuest: true` + `horizonOSAppMode: "immersive"`, then `patch-bubblewrap-project.mjs` +
+> `check-apk.mjs`) made the APK validate on Meta Horizon. **Never use `@bubblewrap/cli` or PWABuilder
+> for a Meta Horizon Store APK.** Quick fingerprint of the wrong APK: `com.google.androidbrowserhelper`
+> classes, `com.oculus.pwa.NAME/START_URL/SCOPE` metadata, and missing `horizonos.pwa.APP_MODE`.
+
 This is a generic Dashboard message for a file it cannot accept as a build for the app/platform. It is
 **not** a VRC manifest message. Verified against app `1541295329062888` with `ovr-platform-util 211.0.0`
 (`upload-quest-build --validate`, which calls Meta's server prevalidation without uploading):

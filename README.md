@@ -1321,7 +1321,15 @@ The full step-by-step release guide lives in [`STORE_RELEASE.md`](STORE_RELEASE.
    adb install app-release-signed.apk              # launch from Unknown Sources: no URL bar, straight into MR
    ```
    (In PowerShell use `npm.cmd` / `bubblewrap.cmd` if script execution is disabled; the scripted
-   non-TTY `twa-manifest.json` path is in `STORE_RELEASE.md`.) Review the generated project before
+   non-TTY `twa-manifest.json` path is in `STORE_RELEASE.md`.)
+   **Use Meta's Bubblewrap CLI, not Google's:** `@bubblewrap/cli` / PWABuilder produces a legacy TWA
+   (`com.google.androidbrowserhelper`, `com.oculus.pwa.*` metadata, targetSdk 36, no
+   `horizonos.pwa.APP_MODE` / `com.oculus.intent.category.VR`) that Meta rejects at validation with
+   *"The build you are trying to upload is not supported by our platform"*
+   (`UPLOADED_BUILD_NOT_SUPPORTED`). Install `@meta-quest/bubblewrap-cli`, build a Meta Quest project
+   (`--metaquest`, `isMetaQuest: true`, `horizonOSAppMode: "immersive"`), then run the patch and
+   `check-apk.mjs` checks above before uploading.
+   Review the generated project before
    building: `twa-manifest.json` -> `horizonOSAppMode: "immersive"`; `app/build.gradle` -> `targetSdk = 34`
    (with `//noinspection ExpiredTargetSdkVersion`), `resValue horizonOSAppMode 'immersive'` and `minSdkVersion` 29-34 (32 recommended); replace any `jcenter()` with `mavenCentral()`. Run `patch-bubblewrap-project.mjs` after `update` so the manifest gets the Meta release entries and run `check-apk.mjs` before uploading.
 4. **Upload**: `ovr-platform-util upload-quest-build --app-id <id> --app-secret <secret> --apk
