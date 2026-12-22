@@ -160,19 +160,27 @@ function runTimer(g, t) {
 function updateProjectiles(g, dt, fy, time) {
   const ext = g.ext;
   const list = ext.projectiles;
-  for (let i = list.length - 1; i >= 0; i--) {
-    const p = list[i];
-    let keep = true;
-    if (p.mode === 'ball') keep = updateBall(g, p, dt, fy, time);
-    else if (p.mode === 'linear') keep = updateLinear(g, p, dt, fy, time);
-    else if (p.mode === 'bubble') keep = updateBubble(g, p, dt, fy, time);
-    else if (p.mode === 'sticky') keep = updateSticky(g, p, dt, fy, time);
-    else if (p.mode === 'homing') keep = updateHoming(g, p, dt, fy, time);
-    else keep = updatePattern(g, p, dt, fy, time);
-    if (!keep) {
-      const idx = list.indexOf(p);
-      if (idx >= 0) list.splice(idx, 1);
+  const prevWeapon = ext.fxWeapon;
+  try {
+    for (let i = list.length - 1; i >= 0; i--) {
+      const p = list[i];
+      // Tag every fx() sprite emitted by this projectile's update (trails,
+      // impacts, patterns) with the firing weapon's projectile texture family.
+      ext.fxWeapon = p.key;
+      let keep = true;
+      if (p.mode === 'ball') keep = updateBall(g, p, dt, fy, time);
+      else if (p.mode === 'linear') keep = updateLinear(g, p, dt, fy, time);
+      else if (p.mode === 'bubble') keep = updateBubble(g, p, dt, fy, time);
+      else if (p.mode === 'sticky') keep = updateSticky(g, p, dt, fy, time);
+      else if (p.mode === 'homing') keep = updateHoming(g, p, dt, fy, time);
+      else keep = updatePattern(g, p, dt, fy, time);
+      if (!keep) {
+        const idx = list.indexOf(p);
+        if (idx >= 0) list.splice(idx, 1);
+      }
     }
+  } finally {
+    ext.fxWeapon = prevWeapon;
   }
 }
 
@@ -1503,7 +1511,9 @@ function drawWeatherItems(g, w, fy, time) {
 // Gumball Shower gumballs (EXTOBJ) and Lucky Cat Shower figurines (EXTANIMAL)
 // are all real 3D meshes drawn by src/ext_render.js — no shower sprites here.
 function buildProjectileAndWeatherVis(g, ext, fy, time) {
+  const prevWeapon = ext.fxWeapon;
   for (const p of ext.projectiles) {
+    ext.fxWeapon = p.key;
     if (p.mode === 'ball') {
       if (p.stuck) continue;
       const r = p.radius;
@@ -1547,6 +1557,7 @@ function buildProjectileAndWeatherVis(g, ext, fy, time) {
       if (p.behavior === 'soap') fx(g, p.x, p.y, p.z, r * 2.2, p.look === 'frost' ? C.ice : C.rainbow, 0.75, SHAPE.bubble, time * 2 + p.seed);
     }
   }
+  ext.fxWeapon = prevWeapon;
   if (ext.weather) drawWeatherItems(g, ext.weather, fy, time);
 }
 

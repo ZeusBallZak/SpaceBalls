@@ -14,7 +14,7 @@
 //
 // BUMP CACHE_VERSION on every deploy so old caches are purged.
 const CACHE_PREFIX = 'spaceballs-';
-const CACHE_VERSION = 'v4-2';
+const CACHE_VERSION = 'v4-3';
 const CACHE_NAME = CACHE_PREFIX + CACHE_VERSION;
 
 const SHELL = [
@@ -28,7 +28,7 @@ const SHELL = [
   './src/fan.js', './src/fireball.js', './src/flames.js', './src/fracture.js', './src/game.js', './src/gamepad.js',
   './src/geometry.js', './src/gl.js', './src/glitch.js', './src/imploder.js', './src/kitty.js',
   './src/lightning.js', './src/loader.js', './src/main.js', './src/math.js', './src/misterfreeze.js', './src/music.js',
-  './src/nuke.js', './src/ooocolors.js', './src/planet-orientation.js', './src/powerspray.js', './src/projectiles.js', './src/proteinbar.js',
+  './src/nuke.js', './src/ooocolors.js', './src/planet-orientation.js', './src/powerspray.js', './src/projectile_textures.js', './src/projectiles.js', './src/proteinbar.js',
   './src/quadlaser.js', './src/rift.js', './src/rng.js', './src/roboto.js', './src/roodooken.js', './src/room-map.js',
   './src/sakura.js', './src/scene.js', './src/shaders.js', './src/ship-fracture.js', './src/ship-geometry.js', './src/ships.js',
   './src/sinewavenator.js', './src/slowmotion.js', './src/smoke.js', './src/spin.js', './src/starpower.js', './src/stars.js',

@@ -642,13 +642,17 @@ export function drawExtRenderer(R, params) {
         // frame) so shapes like snowflakes, stars, flames and bubbles vary.
         const seed = fract(Math.sin(v.x * 12.9898 + v.y * 78.233 + v.z * 37.719 + size * 41.7 + shape * 13.37 + rot * 5.11) * 43758.5453);
         const extraParam = v.param ?? 0;
+        // aExtra.z / aExtra.w: per-weapon projectile texture family + seed
+        // (0 when the sprite has no weapon-texture overlay).
+        const pattern = v.pattern || 0;
+        const patternSeed = v.patternSeed || 0;
         let o = count * FLOATS_PER_SPRITE;
         for (let k = 0; k < 6; k++) {
           data[o++] = v.x; data[o++] = v.y; data[o++] = v.z;
           data[o++] = QUAD_UV[k][0]; data[o++] = QUAD_UV[k][1];
           data[o++] = c[0]; data[o++] = c[1]; data[o++] = c[2]; data[o++] = alpha;
           data[o++] = size; data[o++] = shape; data[o++] = rot; data[o++] = stretch;
-          data[o++] = seed; data[o++] = extraParam; data[o++] = 0; data[o++] = 0;
+          data[o++] = seed; data[o++] = extraParam; data[o++] = pattern; data[o++] = patternSeed;
         }
         count++;
       }

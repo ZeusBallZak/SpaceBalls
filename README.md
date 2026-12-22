@@ -1273,7 +1273,7 @@ The repository-side pieces are already in place:
 | `manifest.webmanifest` | Installable PWA manifest: `name`/`short_name` SpaceBalls, root `id`/`scope`/`start_url` (`/`), `display: standalone`, `orientation: landscape`, deep-space `#05030f` theme/background, `theme_color_dark: #000000`, `icons`: `icons/icon-192.png`, `icons/icon-512.png` (`any`), `icons/icon-512-maskable.png` (`maskable`) and `icons/icon-48-monochrome.png` (`monochrome`). |
 | `index.html` + `style.css` | Minimal mixed-reality shell: the compact **`#launch-gate`** (the only 2D screen: icon, SPACEBALLS title, `Mixed Reality - Meta Quest 3 / 3S`, status line, error box, **Enter Mixed Reality** retry button, privacy-policy link), an inline XR bootstrap script that requests `immersive-ar` during HTML parsing for installed TWA launches (Digital Goods service / standalone display mode / `android-app://` referrer; skipped when offline or insecure), the in-headset DOM-overlay HUD (`#xr-overlay`) and the hidden dormant desktop HUD. **All landing/intro page markup, styles and `src/landing.js` were removed**; the Desktop Preview / Leave preview buttons are gone. |
 | `icons/icon-*.png` | Published icons (192, 512 `any`, 512 `maskable`) rendered from the designer artwork `icons/Designer.png` (1254?1254, full-bleed, fully opaque RGBA PNGs; `Designer.png` stays in the repo as source art but is excluded from deployment). The 512 px icon also serves as the 512?512 store listing icon. `scripts/generate-icons.mjs` (`npm run icons`) is only a procedural fallback and refuses to overwrite existing icons unless `--force` is passed. |
-| `sw.js` | Service worker (`spaceballs-v4-2`): precaches the app shell (HTML/CSS/manifest/privacy + all four manifest icons + every `src/*.js`; no landing.js), purges older `spaceballs-*` caches on activate, `skipWaiting()` + `clients.claim()`. Navigations and shell files are **network-first** (a deploy is picked up immediately) with a cached `index.html` fallback offline; `audio/**` is **stale-while-revalidate**; `/api/`, `/tests/`, `/.well-known/` and `sw.js` are never intercepted. **Bump `CACHE_VERSION` on every deploy.** Registered best-effort on load from `src/main.js`. |
+| `sw.js` | Service worker (`spaceballs-v4-3`): precaches the app shell (HTML/CSS/manifest/privacy + all four manifest icons + every `src/*.js`; no landing.js), purges older `spaceballs-*` caches on activate, `skipWaiting()` + `clients.claim()`. Navigations and shell files are **network-first** (a deploy is picked up immediately) with a cached `index.html` fallback offline; `audio/**` is **stale-while-revalidate**; `/api/`, `/tests/`, `/.well-known/` and `sw.js` are never intercepted. **Bump `CACHE_VERSION` on every deploy.** Registered best-effort on load from `src/main.js`. |
 | `privacy.html` | Store-ready privacy policy linked from the launch gate: no accounts/ads/analytics, no personal data collected, passthrough camera/depth data processed on-device and never recorded or transmitted, on-device cache explanation, hosting logs, data deletion requests (public GitHub issue tracker), children, changes and contact sections. |
 | `src/main.js` | App modes `gate` / `xr` / `desktop` (dormant). **Direct mixed-reality launch**: installed TWA is detected from launch signals - `window.getDigitalGoodsService` (Meta WebXR PWA guide), `matchMedia('(display-mode: standalone)')` / `fullscreen`, or `document.referrer` starting with `android-app://` (covers the store WebXR PWA **and** adb-sideloaded signed APKs where Digital Goods may be absent) - and `launchIntoMR()` / `enterXR()` request `immersive-ar` immediately after page load with no feature-detection await and no tap. A store-installed PWA without standalone display mode is also detected via `window.getDigitalGoodsService` + confirmed `immersive-ar` support. A regular browser tab with XR support shows the gate with **Enter Mixed Reality** (tap = user activation); without XR it explains Meta Quest 3 / 3S is required. If a session closes within 2.5 s of starting, the gate shows the Quest Browser v150 instant-teardown hint. **Desktop preview disabled** (`DESKTOP_PREVIEW_ENABLED = false`, no preview buttons/listeners/params). **Offline notice** + automatic retry on `online`; friendly error copy with detail + `adb reverse` hint only on `localhost`/`127.0.0.1`; hidden-session pause via `visibilitychange`. |
 | `src/xr.js` | `XRSessionController` takes an `onVisibility` callback, registers `visibilitychange` on the session (removed on `end`) and reports `session.visibilityState`. `start()` first consumes a session pre-requested by the index.html inline bootstrap (`window.__sballsXrBoot`), then falls back to its own `requestSession('immersive-ar')` attempts. Cancels viewer/controller hit-test sources on session end and drops hit-test requests that resolve after their input source disappeared. |
@@ -4194,6 +4194,41 @@ lightning, balllightning, staticcling, rift, spin, energygel, vaporwave, fastfor
 - **Tests** - `tests/shader-check.html` compiles the upgraded `powerup` program (`POWERUP_VS/FS`), and
   `tests/crystal-textures.test.mjs` verifies all 156 weapons have a style/pattern/seed/accent, unique seeds
   within families, spawnPowerup fields, renderer uniform wiring and shader/README research tokens.
+
+### Web research: per-weapon projectile textures (#53-#156)
+
+The 104 extended weapons (#53-#156) draw their projectiles, trails and impact billboards from the shared
+`EXT_SPRITE_FS` sprite shader (plus dedicated 3D `EXTOBJ_FS` / `EXTANIMAL_FS` / `EXTPLANT_FS` meshes for
+bowling/coconut/beach-ball/gumball/pumpkin/asteroid/eel/frog/fish/plant weapons, which already carry
+material-specific procedural textures). To make every extended weapon's projectile read as its own
+material instead of only a tinted sprite, each key in #53-#156 now carries a per-weapon procedural surface
+texture overlay:
+
+| Research source | Technique | Applied to projectiles |
+| --- | --- | --- |
+| MySimulator, *Procedural Textures in GLSL* (<https://www.mysimulator.uk/content/articles/procedural-textures.html>) | value noise, fBm, Worley F1/F2 cells, domain warping | `projectilePat` in `EXT_SPRITE_FS`: wood rings + grain, brushed-metal streaks, hammered dimples, staggered reptile/fish scales, magma cracks, frost cracks/rime/glints, water caustics/bubbles, confection swirls/sprinkles, nebula/stars, circuit traces, origami folds/fibres, petals/veins, combed fur, gem facets/glints, energy filaments |
+| The Book of Shaders / Inigo Quilez (<https://thebookofshaders.com/>) | domain warping and cosine palettes | animated magma/energy filaments, cosmic warps, accent colour spectrum and thin-film rim tint |
+| 4rknova, *Implementing a foil sticker effect* (<https://www.4rknova.com/blog/2025/08/30/foil-sticker>) | clearcoat/Fresnel/iridescence sense of layered surface + highlight | accent tint blend, roughness-controlled rim spectrum and glints |
+| AI Game Dev, *Visual readability in games* (<https://aigamedev.ai/tutorials/visual-readability-in-games>) + Blacksteinn stylized weapons (<https://blacksteinn.artstation.com/blog/category/6>) | preserve silhouette/value contrast, use material storytelling + glow | overlay is applied only inside the existing SDF shape alpha (`vExtra.z > 0.5`), with contrast-preserving shading and pulsing emissive motifs |
+
+- **`src/projectile_textures.js`** (new) - explicit `PROJECTILE_STYLES` table for all 104 extended weapon
+  keys (#53-#156), mapping each to one of the 15 procedural families (`energy`, `brushed`, `circuit`,
+  `cosmic`, `aqua`, `magma`, `confection`, `hammered`, `bloom`, `wood`, `frost`, `fur`, `gem`, `scale`,
+  `origami`), with `projectilePatternFor(key)`, `projectileSeedFor(key)` and `projectileStyleFor(key)`
+  (original 52 weapons return pattern 0 so their existing sprites stay unchanged).
+- **`src/extended.js`** - `fx()` tags each sprite record with `pattern` / `patternSeed` from the active
+  `ext.fxWeapon` context.
+- **`src/extended_update.js`** - `updateProjectiles()` and `buildProjectileAndWeatherVis()` set
+  `ext.fxWeapon = p.key` around each projectile so every projectile, trail, trail-puff, stamp and impact
+  sprite gets the firing weapon's texture family, then restore the previous context.
+- **`src/ext_render.js`** - writes `pattern` + `patternSeed` into the previously unused `aExtra.z` /
+  `aExtra.w` sprite-vertex channels (same 17-float vertex layout, no buffer growth).
+- **`src/ext_shaders.js`** - `EXT_SPRITE_FS` adds `projWorley` + `projectilePat` (15 families) and
+  composites the accent tint, height occlusion/bump shading, emissive motif and rim spectrum inside the
+  sprite silhouette before the premultiplied output.
+- **Tests** - `tests/projectile-textures.test.mjs` verifies the 104-weapon table, original-52 isolation,
+  fx/renderer/shader wiring and README research notes; `tests/shader-check.html` compiles
+  `ext-sprite-billboards` (`EXT_SPRITE_VS/FS`).
 
 ### Debugging & efficiency pass
 

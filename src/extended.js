@@ -7,6 +7,7 @@
 // overlays and per-target `extLook` makeover records.
 
 import { PLANET_TYPES, PLANET_HP, POWERUP_RADIUS, POWERUP_BOUND_RADIUS, POWERUP_LIFETIME, WEAPONS } from './game.js';
+import { projectilePatternFor, projectileSeedFor } from './projectile_textures.js';
 
 export const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
 export const clamp01 = (v) => (v < 0 ? 0 : v > 1 ? 1 : v);
@@ -102,6 +103,11 @@ export function fx(g, x, y, z, size, color, alpha = 0.9, shape = SHAPE.glow, rot
   const s = pool && pool.length > 0 ? pool.pop() : {};
   s.x = x; s.y = y; s.z = z; s.size = size; s.color = color; s.alpha = alpha;
   s.shape = shape; s.rot = rot; s.stretch = stretch; s.param = param;
+  // Per-weapon projectile texture family (#53-#156) from the current
+  // projectile/trail context; 0 for non-extended weapons and shared effects.
+  const wkey = ext.fxWeapon;
+  s.pattern = wkey ? projectilePatternFor(wkey) : 0;
+  s.patternSeed = wkey ? projectileSeedFor(wkey) : 0;
   vis.push(s);
   // Bumping the version tells the renderer its cached sprite buffer is stale
   // (also covers sprites emitted outside updateExtended, e.g. while paused).

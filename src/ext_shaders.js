@@ -491,6 +491,160 @@ vec4 shadeShape(vec2 p, float shape, vec4 base, vec4 ex, float t) {
   return vec4(rgb, clamp(a, 0.0, 1.0));
 }
 
+// ---- per-weapon projectile surface textures (#53-#156) ---------------------
+// ex.z selects one of 15 procedural material families (same families as the
+// powerup crystal textures); ex.w carries the weapon's deterministic seed.
+// Coordinates are the billboard UV in [-1, 1], so the pattern rides inside the
+// projectile silhouette without changing its SDF shape or readability.
+vec2 projWorley(vec2 p) {
+  vec2 i = floor(p);
+  vec2 f = fract(p);
+  float d1 = 8.0;
+  float d2 = 8.0;
+  for (int y = -1; y <= 1; y++) {
+    for (int x = -1; x <= 1; x++) {
+      vec2 nb = vec2(float(x), float(y));
+      vec2 cell = i + nb;
+      vec2 jit = vec2(hash21(cell + 1.3), hash21(cell + 7.7));
+      vec2 r = nb + jit - f;
+      float d = dot(r, r);
+      if (d < d1) { d2 = d1; d1 = d; } else if (d < d2) { d2 = d; }
+    }
+  }
+  return sqrt(vec2(d1, d2));
+}
+
+// returns (height/occlusion, accent tint mask, emissive glow, roughness)
+vec4 projectilePat(vec2 p, float id, float seed, float t) {
+  // 1: wood - warped rings + grain pores
+  if (id < 1.5) {
+    float warp = fbm2(p * 0.9 + seed * 1.7);
+    float rings = 0.5 + 0.5 * sin(length(p * vec2(1.7, 0.75)) * 15.0 + warp * 6.0 + seed);
+    float grain = fbm2(vec2(p.x * 15.0 + warp * 3.0, p.y * 1.8) + seed);
+    return vec4(0.58 * rings + 0.42 * grain, rings, 0.0, 0.55);
+  }
+  // 2: brushed metal - anisotropic streaks + fine lines
+  if (id < 2.5) {
+    float streak = fbm2(vec2(p.x * 26.0 + seed * 3.0, p.y * 2.0));
+    float lines = 0.5 + 0.5 * sin(p.y * 42.0 + streak * 7.0 + seed);
+    return vec4(0.6 * lines + 0.4 * streak, smoothstep(0.32, 0.82, streak), 0.0, 0.28);
+  }
+  // 3: hammered - dimpled Worley domes with raised rims
+  if (id < 3.5) {
+    vec2 w = projWorley(p * 3.6 + seed);
+    float dome = smoothstep(0.0, 0.55, w.x);
+    float rim = 1.0 - smoothstep(0.04, 0.14, w.y - w.x);
+    return vec4(0.78 * dome + 0.22 * rim, rim, 0.0, 0.35);
+  }
+  // 4: reptile / fish scales - staggered cells with ridge edges
+  if (id < 4.5) {
+    vec2 q = p * vec2(3.4, 5.2);
+    q.x += 0.5 * floor(q.y) + seed;
+    vec2 w = projWorley(q);
+    float ridge = 1.0 - smoothstep(0.04, 0.13, w.y - w.x);
+    float dome = smoothstep(0.0, 0.5, w.x);
+    return vec4(0.68 * dome + 0.32 * ridge, ridge * 0.85 + dome * 0.3, ridge * 0.08, 0.3);
+  }
+  // 5: magma - domain-warped fBm with glowing cracks
+  if (id < 5.5) {
+    vec2 q = p * 1.9 + seed * 2.0;
+    vec2 warp = vec2(fbm2(q + vec2(1.7, 9.2)), fbm2(q + vec2(8.3, 2.8)));
+    float n = fbm2(q + warp * 2.2 + vec2(t * 0.05, -t * 0.035));
+    float crack = 1.0 - smoothstep(0.025, 0.085, abs(n - 0.5));
+    float pulse = 0.65 + 0.35 * sin(t * 3.0 + n * 18.0);
+    return vec4(n, 1.0 - crack * 0.6, crack * pulse, 0.5);
+  }
+  // 6: frost - crystal cracks, rime noise and twinkling glints
+  if (id < 6.5) {
+    vec2 w = projWorley(p * 4.4 + seed);
+    float cracks = 1.0 - smoothstep(0.025, 0.1, w.y - w.x);
+    float frost = fbm2(p * 11.0 + seed);
+    float sparkle = smoothstep(0.84, 0.98, fbm2(p * 19.0 + w.x * 3.0 + seed));
+    return vec4(0.55 * frost + 0.45 * (1.0 - smoothstep(0.0, 0.3, w.x)), cracks * 0.8 + sparkle * 0.45, sparkle * 0.85 + cracks * 0.12, 0.2);
+  }
+  // 7: water / bubbles - caustic waves and foam rings
+  if (id < 7.5) {
+    vec2 q = p * 2.6 + vec2(seed * 1.7, seed * 0.9 + t * 0.12);
+    float caust = abs(sin(q.x * 2.4 + fbm2(q * 1.3) * 4.5 + q.y * 1.8));
+    vec2 w = projWorley(q * 1.7 + seed);
+    float bubbles = (1.0 - smoothstep(0.04, 0.15, abs(w.x - 0.28))) + (1.0 - smoothstep(0.02, 0.07, w.y - w.x)) * 0.55;
+    return vec4(0.58 * (1.0 - caust) + 0.42 * bubbles, caust * 0.55 + bubbles * 0.45, bubbles * 0.32, 0.12);
+  }
+  // 8: confection - candy swirls + sprinkles / seeds
+  if (id < 8.5) {
+    vec2 q = p * 2.6 + seed;
+    float swirl = 0.5 + 0.5 * sin(q.x * 2.8 + sin(q.y * 2.2 + seed * 3.0) * 1.6);
+    vec2 sg = floor(q * 11.0);
+    float rnd = hash21(sg);
+    vec2 sp = fract(q * 11.0) - vec2(0.25 + 0.5 * hash21(sg + 3.1), 0.25 + 0.5 * hash21(sg + 7.7));
+    float sprinkle = step(0.93, rnd) * smoothstep(0.42, 0.08, length(sp));
+    return vec4(0.62 * swirl + 0.38 * sprinkle, swirl, sprinkle * 1.3, 0.16);
+  }
+  // 9: cosmic - warped nebula + bright stars
+  if (id < 9.5) {
+    vec2 q = p * 1.9 + seed * 1.3;
+    vec2 warp = vec2(fbm2(q * 0.8 + 2.1), fbm2(q * 0.8 + 7.7));
+    float neb = fbm2(q * 1.3 + warp * 2.6);
+    vec2 sc = q * 9.0;
+    float star = step(0.955, hash21(floor(sc))) * smoothstep(0.42, 0.04, length(fract(sc) - 0.5));
+    return vec4(0.4 * neb + 0.6 * star, neb, star * 1.9 + smoothstep(0.6, 0.9, neb) * 0.16, 0.18);
+  }
+  // 10: circuit - grid traces + solder nodes
+  if (id < 10.5) {
+    vec2 q = p * 4.2 + seed;
+    vec2 f = fract(q);
+    vec2 n = floor(q);
+    float hLine = (1.0 - smoothstep(0.03, 0.085, abs(f.y - 0.5))) * step(0.5, hash21(n + vec2(floor(f.x * 2.0), 4.0)));
+    float vLine = (1.0 - smoothstep(0.03, 0.085, abs(f.x - 0.5))) * step(0.5, hash21(n + vec2(9.0, floor(f.y * 2.0))));
+    float trace = max(hLine, vLine);
+    float node = smoothstep(0.17, 0.05, length(f - 0.5));
+    return vec4(0.45 + 0.4 * trace + 0.15 * node, max(trace, node), trace * 0.85 + node * 0.55, 0.15);
+  }
+  // 11: origami / paper - triangular folds + paper fibres
+  if (id < 11.5) {
+    vec2 q = p * 3.4 + seed;
+    vec2 f = abs(fract(q) - 0.5);
+    float facet = max(max(f.x, f.y), 1.0 - (f.x + f.y));
+    float crease = smoothstep(0.42, 0.5, max(f.x, f.y)) + smoothstep(0.4, 0.5, f.x + f.y) * 0.6;
+    float fiber = fbm2(p * 22.0 + seed);
+    return vec4(0.55 * facet + 0.25 * fiber + 0.2 * crease, clamp(crease * 0.65 + fiber * 0.35, 0.0, 1.0), 0.0, 0.6);
+  }
+  // 12: bloom - radial petals, veins and glowing centre
+  if (id < 12.5) {
+    vec2 q = p * 2.2 + seed * 1.7;
+    float ang = atan(q.y, q.x);
+    float rad = length(q);
+    float petals = 0.5 + 0.5 * sin(ang * 7.0 + sin(rad * 4.0 + seed * 6.0) * 2.0);
+    float vein = 0.5 + 0.5 * sin(ang * 28.0 + rad * 8.0);
+    float center = exp(-rad * rad * 3.0);
+    return vec4(0.5 * petals * (1.0 - rad * 0.22) + 0.25 * vein + 0.25 * center, petals * 0.65 + vein * 0.22, center * 0.28, 0.25);
+  }
+  // 13: fur / feathers - combed strands + fine undercoat
+  if (id < 13.5) {
+    vec2 q = vec2(p.x * 13.0 + fbm2(p * 2.0 + seed) * 3.0, p.y * 3.0);
+    float strands = fbm2(q + seed * 4.0);
+    float fine = vnoise(q * 2.6 + seed);
+    return vec4(0.65 * strands + 0.35 * fine, smoothstep(0.34, 0.8, strands), 0.0, 0.55);
+  }
+  // 14: gem / prism - facets, caustic edges and glints
+  if (id < 14.5) {
+    vec2 q = p * 2.6 + seed;
+    vec2 w = projWorley(q * 1.9);
+    float facet = smoothstep(0.0, 0.45, w.x);
+    float edge = 1.0 - smoothstep(0.02, 0.075, w.y - w.x);
+    float glint = pow(0.5 + 0.5 * sin((w.x + fbm2(q * 3.6)) * 18.0 + t * 1.4), 8.0);
+    return vec4(0.45 * facet + 0.35 * edge + 0.2 * glint, edge * 0.65 + facet * 0.25, glint * 0.8 + edge * 0.12, 0.08);
+  }
+  // 15: energy / plasma - animated warped filaments + hot cores
+  vec2 q = p * 2.4 + seed * 1.6;
+  vec2 warp = vec2(fbm2(q + vec2(0.0, t * 0.06)), fbm2(q + vec2(5.2, 1.3 - t * 0.045)));
+  float n = fbm2(q + warp * 2.4);
+  float filament = 1.0 - smoothstep(0.015, 0.075, abs(n - 0.5));
+  float core = smoothstep(0.35, 0.85, 1.0 - abs(n - 0.5) * 2.0);
+  float pulse = 0.7 + 0.3 * sin(t * 5.0 + n * 16.0);
+  return vec4(0.5 * n + 0.5 * filament, core * 0.5 + filament * 0.5, filament * pulse * 1.5 + core * pulse * 0.35, 0.15);
+}
+
 void main() {
   vec4 s = shadeShape(vUV, vShape, vColor, vExtra, uTime);
   vec3 col = s.rgb;
@@ -498,6 +652,22 @@ void main() {
   if (a < 0.006) discard;
   float shade = 0.86 + 0.14 * (1.0 - length(vUV));
   col *= shade;
+  // Per-weapon projectile surface texture overlay (weapons #53-#156): blend
+  // the material family's accent, occlusion/bump shading and emissive motif
+  // inside the sprite's existing SDF silhouette.
+  if (vExtra.z > 0.5) {
+    vec4 pat = projectilePat(vUV * 1.35, vExtra.z, vExtra.w * 0.17 + vExtra.x * 0.7, uTime);
+    float pint = clamp(pat.y, 0.0, 1.0);
+    float h = clamp(pat.x, 0.0, 1.0);
+    vec3 accent = mix(vColor.rgb, spectrum(vExtra.w * 0.013 + vExtra.x * 0.67 + 0.1), 0.55);
+    vec3 detail = mix(col, accent * (0.72 + 0.52 * h), 0.34 + 0.36 * pint);
+    col = mix(col, detail, 0.56);
+    col *= 0.78 + 0.38 * h;
+    float rim = smoothstep(0.35, 1.0, length(vUV));
+    float luma = 1.0 - clamp(pat.w, 0.0, 1.0);
+    col += mix(accent, vec3(1.0), 0.35) * pat.z * (0.72 + 0.28 * sin(uTime * 4.0 + vExtra.x * 14.0));
+    col += spectrum(pint + uTime * 0.1 + vExtra.x) * rim * luma * 0.16;
+  }
   outColor = vec4(col * a, a);
 }`;
 
