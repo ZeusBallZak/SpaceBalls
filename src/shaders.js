@@ -4436,10 +4436,12 @@ void main() {
   vec3 paint = uColor;
   float patOn = smoothstep(0.5, 1.5, uPattern);
 
-  // per-weapon object-space procedural material detail
-  Pat pat = triPattern(vObjPos * 2.6, uPattern, uSeed, uTime);
+  // per-weapon object-space procedural material detail: half the previous
+  // tiling frequency (50% less tiled / larger pattern cells).
+  Pat pat = triPattern(vObjPos * 1.3, uPattern, uSeed, uTime);
 
   // Height-gradient bump normal (screen-space derivatives, no geometry cost).
+  // Bump depth is 25% of the original strength (75% less bumpy).
   vec3 dpx = dFdx(vWorldPos);
   vec3 dpy = dFdy(vWorldPos);
   float dhx = dFdx(pat.h);
@@ -4451,7 +4453,7 @@ void main() {
   vec3 N = N0;
   if (areaBound > 1e-8 && abs(det) > 1e-6 * areaBound) {
     vec3 grad = (dhx * rx + dhy * ry) / det;
-    grad = clamp(grad * (0.012 + 0.05 * patOn), vec3(-1.3), vec3(1.3));
+    grad = clamp(grad * (0.003 + 0.0125 * patOn), vec3(-1.3), vec3(1.3));
     N = normalize(N0 - grad);
   }
 
@@ -4488,8 +4490,9 @@ void main() {
   float flop = mix(1.32, 0.5, pow(1.0 - ndv, 0.85));
   vec3 col = paint * (0.18 + 0.36 * ndl) * flop;
 
-  // pattern height adds crevice occlusion / raised-ridge highlights
-  col *= mix(1.0, 0.72 + 0.44 * clamp(pat.h, 0.0, 1.0), patOn);
+  // pattern height adds subtle crevice occlusion / ridge highlights (75% less
+  // height contrast than the original 0.72..1.16 range)
+  col *= mix(1.0, 0.93 + 0.11 * clamp(pat.h, 0.0, 1.0), patOn);
 
   // metallic base reflection: soft studio light tinted by the paint colour
   float flakeMask = 0.78 + 0.38 * rnd;
