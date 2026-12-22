@@ -1069,7 +1069,7 @@ void main() {
       body += vec3(0.18, 0.08, 0.02) * rim;
       col = body;
     }
-  } else {
+  } else if (kind == 6) {
     // ---------- ASTEROID: displaced rock, ridged strata + impact craters -----
     vec3 q = vObjPos;
     vec3 d = normalize(q);
@@ -1106,6 +1106,56 @@ void main() {
     rock *= 1.0 - crev * 0.35;
     float light = 0.34 + 0.78 * ndl;
     col = rock * light + rockHi * rim * 0.18;
+  } else {
+    // ---------- VOLCANO: open-topped rock cone, glowing crater + lava pool ---
+    vec3 q = vObjPos;
+    float ang = atan(q.z, q.x);
+    float hh = clamp(q.y / 1.04, 0.0, 1.0);
+    float rad = length(q.xz);
+    // basalt cone rock: ridged strata + ash noise + cooled crust mottling
+    float n1 = fbm3(q * 3.0 + uSeed * 1.3);
+    float n2 = fbm3(q * 7.5 - uSeed * 0.7 + vec3(3.1, 1.7, 4.2));
+    float strata = 0.5 + 0.5 * sin(q.y * 22.0 + n1 * 5.0 + ang * 1.5);
+    vec3 rockLo = vec3(0.075, 0.062, 0.06);
+    vec3 rockMid = vec3(0.22, 0.17, 0.145);
+    vec3 rockHi = vec3(0.40, 0.31, 0.24);
+    vec3 rock = mix(rockLo, rockMid, clamp(n1 * 0.85 + strata * 0.35, 0.0, 1.0));
+    rock = mix(rock, rockHi, smoothstep(0.58, 0.95, n2) * 0.45);
+    float glowPulse = 0.72 + 0.28 * sin(uTime * 3.1 + ang * 4.0 + uSeed);
+    vec3 emberHot = vec3(1.0, 0.42 + 0.22 * n2, 0.07);
+    float light = 0.34 + 0.76 * ndl;
+    if (vPart < 0.5) {
+      // outer flank: dark rocky cone with glowing lava rivulets running down
+      float flowNoise = fbm3(vec3(ang * 2.3, q.y * 1.1 + uTime * 0.12, uSeed * 0.63));
+      float rivulet = 1.0 - smoothstep(0.0, 0.085, abs(flowNoise * 2.0 - 1.0));
+      float rivMask = smoothstep(0.28, 0.72, hh) * (0.55 + 0.45 * sin(uTime * 2.3 + q.y * 7.0 + ang * 3.0));
+      float riv = rivulet * rivMask;
+      col = rock * light + rockHi * rim * 0.16;
+      col = mix(col, emberHot * (0.85 + 0.55 * glowPulse), clamp(riv * 0.9, 0.0, 0.92));
+      col += emberHot * riv * 0.35 * glowPulse;
+    } else if (vPart < 1.5) {
+      // inner crater wall: hot rock fading to molten magma toward the floor
+      float depth = clamp((1.04 - q.y) / 0.48, 0.0, 1.0);
+      float cracks = 1.0 - smoothstep(0.0, 0.11, abs(fbm3(q * 6.0 + vec3(uTime * 0.08, uSeed, 0.0)) * 2.0 - 1.0));
+      float glowMask = clamp(depth * 0.85 + cracks * 0.55, 0.0, 1.0);
+      col = rock * (0.42 + 0.5 * light) + rockHi * rim * 0.12;
+      vec3 magma = mix(vec3(0.95, 0.22, 0.03), vec3(1.0, 0.82, 0.25), clamp(cracks * (0.35 + 0.65 * depth) + depth * 0.3, 0.0, 1.0));
+      col = mix(col, magma * (0.9 + 0.55 * glowPulse), clamp(glowMask * (0.55 + 0.35 * depth), 0.0, 0.96));
+    } else if (vPart < 2.5) {
+      // crater rim lip: scorched rock lit from within by the lava below
+      float innerEdge = 1.0 - smoothstep(0.235, 0.30, rad);
+      col = rock * (0.42 + 0.72 * ndl) + rockHi * rim * 0.2;
+      col = mix(col, emberHot * (0.85 + 0.4 * glowPulse), clamp(innerEdge * (0.55 + 0.25 * n2), 0.0, 0.85));
+    } else {
+      // lava pool at the bottom of the open crater: churning molten crust
+      vec2 lp = q.xz * 13.0 + uSeed;
+      float wn = fbm3(vec3(lp.x + uTime * 0.32, 0.0, lp.y - uTime * 0.24));
+      float wn2 = fbm3(vec3(lp.x * 2.0 - uTime * 0.22, 4.0, lp.y * 2.0 + uTime * 0.3));
+      float crust = smoothstep(0.42, 0.72, wn * 0.72 + wn2 * 0.38);
+      vec3 hot = mix(vec3(1.0, 0.25, 0.02), vec3(1.0, 0.88, 0.38), clamp(wn2 * 1.25 - 0.15, 0.0, 1.0));
+      vec3 lava = mix(hot, vec3(0.16, 0.055, 0.035), crust * 0.82);
+      col = lava * (1.15 + 0.5 * glowPulse) + vec3(1.0, 0.6, 0.2) * 0.12 * rim;
+    }
   }
   col = col / (1.0 + col * 0.08);
   outColor = vec4(clamp(col, 0.0, 1.0), clamp(uAlpha, 0.0, 1.0));

@@ -788,11 +788,8 @@ function updateVolcano(g, ext, dt, fy, time) {
       push: 0.6, pop: 0.2, color: C.fire, style: 0, behavior: 'lavabomb', damage: 1, explodeRadius: 1.55,
     });
   }
-  // cone
-  const grow = smooth(clamp01(v.age / 0.8)) * (1 - smooth(clamp01((v.age - (v.duration - 1.5)) / 1.5)) * 0.75);
-  fx(g, v.x, v.y + 0.28 * grow, v.z, 0.62 * grow, [0.34, 0.24, 0.2], 0.98, SHAPE.tri, 0, 1.05);
-  fx(g, v.x, v.y + 0.15 * grow, v.z, 0.78 * grow, [0.26, 0.18, 0.16], 0.95, SHAPE.puff, 0, 0.7);
-  fx(g, v.x, v.y + 0.58 * grow, v.z, 0.2 * grow, C.fire, 0.95, SHAPE.glow);
+  // The cone itself is a real 3D open-topped mesh (EXTOBJ kind 7, drawn by
+  // src/ext_render.js from ext.volcano), not a billboard sprite stack.
   // lava fountain + ash plume (deterministic from time)
   const jets = 26;
   for (let i = 0; i < jets; i++) {

@@ -12,7 +12,7 @@ import {
 } from '../src/ext_plants.js';
 import {
   buildBowlingBallMesh, buildCoconutMesh, buildCoconutHalfMesh, buildBeachBallMesh,
-  buildGumballMesh, buildPumpkinMesh, buildAsteroidMesh,
+  buildGumballMesh, buildPumpkinMesh, buildAsteroidMesh, buildVolcanoMesh, VOLCANO_DIMS,
   EXT_OBJECT_KIND, EXT_OBJECT_MESH, extObjectMatrix, BOWLING_HOLES,
 } from '../src/ext_objects.js';
 import {
@@ -66,8 +66,9 @@ test('new GLSL ES 3.00 shaders cover sprite billboards, makeover looks and scree
     assert.ok(EXTOBJ_VS.includes(token), 'object vertex shader uses ' + token);
   }
   for (const token of ['uniform vec3 uCamPos', 'uniform float uTime', 'uniform float uKind', 'uniform float uSeed', 'uniform vec3 uColor', 'uniform float uAlpha',
-    'if (kind == 0)', 'kind == 1', 'kind == 2', 'kind == 3', 'kind == 4', 'kind == 5',
+    'if (kind == 0)', 'kind == 1', 'kind == 2', 'kind == 3', 'kind == 4', 'kind == 5', 'kind == 6',
     'BOWLING BALL', 'galaxy marble swirl', 'COCONUT', 'coir', 'BEACH BALL', 'GUMBALL', 'PUMPKIN', 'ASTEROID', 'impact craters',
+    'VOLCANO: open-topped rock cone', 'glowing lava rivulets', 'lava pool at the bottom of the open crater', 'churning molten crust',
     'float noise3(vec3 p)', 'float fbm3(vec3 p)', 'float hash31(vec3 p)', 'outColor = vec4(clamp(col, 0.0, 1.0), clamp(uAlpha, 0.0, 1.0));']) {
     assert.ok(EXTOBJ_FS.includes(token), 'object shader has ' + token);
   }
@@ -157,10 +158,12 @@ test('shader-check page compiles the three new programs; scene/main wire the ext
   assert.ok(!read('src/extended_world.js').includes('fx(g, tr.x, tr.y + h * 0.42, tr.z'), 'no billboard-sprite tree trunk remains in extended_world.js');
   // 3D thrown/bouncing objects: EXTOBJ program + seven uploaded meshes + draw loop
   assert.ok(extRenderSrc.includes("R.objProg = createProgram(gl, EXTOBJ_VS, EXTOBJ_FS, 'ext-obj');"), 'renderer creates the EXTOBJ program');
-  for (const call of ['bowling: uploadObjectMesh(gl, buildBowlingBallMesh())', 'coconut: uploadObjectMesh(gl, buildCoconutMesh())', 'coconutHalf: uploadObjectMesh(gl, buildCoconutHalfMesh())', 'beachball: uploadObjectMesh(gl, buildBeachBallMesh())', 'gumball: uploadObjectMesh(gl, buildGumballMesh())', 'pumpkin: uploadObjectMesh(gl, buildPumpkinMesh())', 'asteroid: uploadObjectMesh(gl, buildAsteroidMesh())']) {
+  for (const call of ['bowling: uploadObjectMesh(gl, buildBowlingBallMesh())', 'coconut: uploadObjectMesh(gl, buildCoconutMesh())', 'coconutHalf: uploadObjectMesh(gl, buildCoconutHalfMesh())', 'beachball: uploadObjectMesh(gl, buildBeachBallMesh())', 'gumball: uploadObjectMesh(gl, buildGumballMesh())', 'pumpkin: uploadObjectMesh(gl, buildPumpkinMesh())', 'asteroid: uploadObjectMesh(gl, buildAsteroidMesh())', 'volcano: uploadObjectMesh(gl, buildVolcanoMesh())']) {
     assert.ok(extRenderSrc.includes(call), 'renderer uploads 3D object ' + call);
   }
   assert.ok(extRenderSrc.includes('drawObject(EXT_OBJECT_MESH[p.behavior]') && extRenderSrc.includes("drawObject('gumball', 4"), 'renderer draws 3D projectile objects and gumball shower pieces');
+  assert.ok(extRenderSrc.includes("drawObject('volcano', 7") && extRenderSrc.includes('if (!has3D && ext.volcano) has3D = true;'), 'renderer draws the volcano as a 3D EXTOBJ cone');
+  assert.ok(!read('src/extended_world.js').includes('fx(g, v.x, v.y + 0.28 * grow, v.z, 0.62 * grow, [0.34, 0.24, 0.2]') && !read('src/extended_world.js').includes('fx(g, v.x, v.y + 0.15 * grow, v.z, 0.78 * grow'), 'no billboard-sprite volcano cone remains in extended_world.js');
   const updSrc = read('src/extended_update.js');
   for (const b of ["'bowling'", "'coconut'", "'coconutHalf'", "'beachball'", "'gumball'", "'pumpkin'", "'asteroid'", "'asteroidShard'", "'eel'"]) {
     assert.ok(updSrc.includes(b), 'extended_update knows 3D object behavior ' + b);
@@ -368,8 +371,9 @@ test('3D objects: Bowling Ball, Coconut + halves, Beach Ball, Gumball, Pumpkin a
     gumball: buildGumballMesh(),
     pumpkin: buildPumpkinMesh(),
     asteroid: buildAsteroidMesh(),
+    volcano: buildVolcanoMesh(),
   };
-  const minCount = { bowling: 3000, coconut: 2500, coconutHalf: 2500, beachball: 1500, gumball: 500, pumpkin: 3000, asteroid: 1500 };
+  const minCount = { bowling: 3000, coconut: 2500, coconutHalf: 2500, beachball: 1500, gumball: 500, pumpkin: 3000, asteroid: 1500, volcano: 3000 };
   for (const [name, m] of Object.entries(meshes)) {
     assert.ok(m.positions instanceof Float32Array && m.normals instanceof Float32Array && m.parts instanceof Float32Array, name + ': Float32 attributes');
     assert.ok(Number.isInteger(m.count) && m.count >= minCount[name] && m.count % 3 === 0, `${name}: real 3D mesh (${m.count} vertices)`);
@@ -409,6 +413,45 @@ test('3D objects: Bowling Ball, Coconut + halves, Beach Ball, Gumball, Pumpkin a
       assert.ok(new Set(m.parts).has(1), 'stem material present');
     } else if (name === 'asteroid') {
       assert.ok(maxR - minR > 0.18, 'lumpy displaced asteroid rock (' + minR.toFixed(2) + '..' + maxR.toFixed(2) + ')');
+    } else if (name === 'volcano') {
+      assert.ok(maxY > 0.95 && maxY < 1.15, 'volcano cone rises to its crater height (' + maxY.toFixed(2) + ')');
+      assert.ok(minY > -0.03 && minY < 0.08, 'volcano sits on the floor (minY ' + minY.toFixed(2) + ')');
+      assert.ok(maxR > 0.9 && maxR < 1.2, 'volcano base radius ~1 (' + maxR.toFixed(2) + ')');
+      assert.ok(Math.abs(maxX - 1) < 0.16 && maxX > 0.9, 'wide conical base (maxX ' + maxX.toFixed(2) + ')');
+      const parts = new Set(m.parts);
+      for (const p of [0, 1, 2, 3]) assert.ok(parts.has(p), 'volcano part ' + p + ' present');
+      // Open top: the rim ring at the summit has a hole in the middle (nothing
+      // near the axis at rim height) and distinct inner / outer rim radii.
+      let minTopR = Infinity, maxTopR = 0, topCount = 0, axisAtTop = 0, axisAtHigh = 0;
+      for (let i = 0; i < m.count; i++) {
+        const y = m.positions[i * 3 + 1];
+        const rr = Math.hypot(m.positions[i * 3], m.positions[i * 3 + 2]);
+        if (rr < 0.06 && y > 0.8) axisAtHigh++;
+        if (y >= VOLCANO_DIMS.height - 0.02) {
+          if (rr < minTopR) minTopR = rr;
+          if (rr > maxTopR) maxTopR = rr;
+          if (rr < 0.12) axisAtTop++;
+          topCount++;
+        }
+      }
+      assert.ok(topCount > 100, 'volcano has a real rim ring');
+      assert.equal(axisAtTop, 0, 'no cap closes the top of the cone');
+      assert.equal(axisAtHigh, 0, 'the open crater stays hollow above the lava pool');
+      assert.ok(minTopR > VOLCANO_DIMS.rimInner - 0.035 && minTopR < VOLCANO_DIMS.rimInner + 0.03, 'open top radius matches the inner rim (' + minTopR.toFixed(3) + ')');
+      assert.ok(maxTopR > VOLCANO_DIMS.rimOuter - 0.04 && maxTopR < VOLCANO_DIMS.rimOuter + 0.04, 'outer rim radius (' + maxTopR.toFixed(3) + ')');
+      assert.ok(minTopR < maxTopR - 0.02, 'distinct outer/inner crater rim radii');
+      assert.ok(VOLCANO_DIMS.rimInner < VOLCANO_DIMS.rimOuter && VOLCANO_DIMS.floorY < VOLCANO_DIMS.height, 'crater dims: open top above a sunken lava pool');
+      // Inner crater wall normals face the open cavity (inward/up), outer flank
+      // normals face outward.
+      let badOuter = 0, badInner = 0;
+      for (let i = 0; i < m.count; i++) {
+        const x = m.positions[i * 3], y = m.positions[i * 3 + 1], z = m.positions[i * 3 + 2];
+        const nx = m.normals[i * 3], ny = m.normals[i * 3 + 1], nz = m.normals[i * 3 + 2];
+        if (m.parts[i] === 0 && x * nx + z * nz + 0.4 * ny <= 0) badOuter++;
+        if (m.parts[i] === 1 && (x * nx + z * nz) - 0.2 * ny >= 0) badInner++;
+      }
+      assert.equal(badOuter, 0, 'outer cone normals face outward (+up)');
+      assert.equal(badInner, 0, 'inner crater wall normals face into the open cavity');
     }
   }
   // Behavior -> kind / mesh mapping for all converted projectiles.

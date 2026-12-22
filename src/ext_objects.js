@@ -289,6 +289,110 @@ export function buildAsteroidMesh() {
   return b.finish();
 }
 
+// ----------------------------------------------------------------- volcano ----
+// Open-topped volcano cone (drawn with EXTOBJ kind 7): a rocky outer flank, a
+// thick irregular crater rim, an inner crater wall descending into the cone and
+// a molten lava pool at the bottom that is visible through the open top.
+// Base radius 1, height ~1.04, sits on y = 0. Part ids: 0 outer flank,
+// 1 inner crater wall, 2 rim lip, 3 lava pool.
+export const VOLCANO_DIMS = { height: 1.04, rimOuter: 0.30, rimInner: 0.235, floorY: 0.56, floorR: 0.085 };
+
+// Parametric grid with finite-difference normals. `ref(u, v, p)` returns the
+// direction the normal should face (flipped when the derived cross product
+// points the other way), so outer shells and interior walls both shade right.
+function addSurfaceGrid(b, surf, { segs = 32, rings = 12, part = 0, ref = null } = {}) {
+  const P = [], N = [];
+  for (let j = 0; j <= rings; j++) {
+    const rowP = [];
+    for (let i = 0; i <= segs; i++) rowP.push(surf(i / segs, j / rings));
+    P.push(rowP);
+  }
+  for (let j = 0; j <= rings; j++) {
+    const rowN = [];
+    for (let i = 0; i <= segs; i++) {
+      const jm = Math.max(0, j - 1), jp = Math.min(rings, j + 1);
+      const im = P[j][(i + segs - 1) % segs], ip = P[j][(i + 1) % segs];
+      const p0 = P[j][i];
+      const pu = [ip[0] - im[0], ip[1] - im[1], ip[2] - im[2]];
+      const pv = [P[jp][i][0] - P[jm][i][0], P[jp][i][1] - P[jm][i][1], P[jp][i][2] - P[jm][i][2]];
+      let nx = pu[1] * pv[2] - pu[2] * pv[1];
+      let ny = pu[2] * pv[0] - pu[0] * pv[2];
+      let nz = pu[0] * pv[1] - pu[1] * pv[0];
+      const l = Math.hypot(nx, ny, nz) || 1;
+      nx /= l; ny /= l; nz /= l;
+      if (ref) {
+        const r = ref(i / segs, j / rings, p0);
+        if (nx * r[0] + ny * r[1] + nz * r[2] < 0) { nx = -nx; ny = -ny; nz = -nz; }
+      }
+      rowN.push([nx, ny, nz]);
+    }
+    N.push(rowN);
+  }
+  for (let j = 0; j < rings; j++) {
+    for (let i = 0; i < segs; i++) {
+      const a = [P[j][i], N[j][i]], bq = [P[j][i + 1], N[j][i + 1]];
+      const c = [P[j + 1][i], N[j + 1][i]], d = [P[j + 1][i + 1], N[j + 1][i + 1]];
+      b.push(a[0], a[1], part); b.push(c[0], c[1], part); b.push(bq[0], bq[1], part);
+      b.push(bq[0], bq[1], part); b.push(c[0], c[1], part); b.push(d[0], d[1], part);
+    }
+  }
+}
+
+export function buildVolcanoMesh() {
+  const { height: H, rimOuter: R0, rimInner: RI, floorY: FY, floorR: FR } = VOLCANO_DIMS;
+  const b = makeBuilder();
+  // Outer flank: concave stratovolcano profile with eroded gullies and rock
+  // noise that fades to zero at the base and the rim (exact joins).
+  const outerSurf = (u, t) => {
+    const th = u * TAU, cx = Math.cos(th), sz = Math.sin(th);
+    const base = R0 + (1 - R0) * (1 - Math.pow(t, 1.45));
+    const w = Math.pow(Math.max(0, Math.sin(Math.PI * t)), 0.75);
+    const n = vnoise3(cx * 2.4 + 4.1, t * 3.6 + 1.7, sz * 2.4 + 2.9) - 0.5;
+    const gully = Math.sin(th * 13 + n * 6) * 0.6 + Math.sin(th * 7 - t * 5) * 0.4;
+    const r = base + w * (0.085 * n + 0.022 * gully) * (0.35 + 0.65 * (1 - t));
+    return [cx * r, H * t, sz * r];
+  };
+  addSurfaceGrid(b, outerSurf, { segs: 32, rings: 12, part: 0, ref: (u, t, p) => [p[0], Math.hypot(p[0], p[2]) * 0.85, p[2]] });
+  // Inner crater wall: funnel from the inner rim down to the lava pool.
+  const innerSurf = (u, t) => {
+    const th = u * TAU, cx = Math.cos(th), sz = Math.sin(th);
+    const rr = RI + (FR - RI) * Math.pow(t, 0.85);
+    const yy = H - (H - FY) * Math.pow(t, 1.25);
+    const w = Math.pow(Math.max(0, Math.sin(Math.PI * t)), 0.8);
+    const n = vnoise3(cx * 3.1 + 7.7, t * 4.0 + 2.2, sz * 3.1 + 1.3) - 0.5;
+    const r = rr + w * 0.022 * n;
+    return [cx * r, yy + w * 0.02 * n, sz * r];
+  };
+  addSurfaceGrid(b, innerSurf, { segs: 32, rings: 8, part: 1, ref: (u, t, p) => [-p[0], Math.hypot(p[0], p[2]) * 0.8, -p[2]] });
+  // Rim lip: rounded, slightly irregular band joining outer and inner walls.
+  const rimSurf = (u, v) => {
+    const th = u * TAU, cx = Math.cos(th), sz = Math.sin(th);
+    const lip = Math.sin(Math.PI * v);
+    const n = vnoise3(cx * 5.0 + 1.1, v * 2.0 + 3.3, sz * 5.0 + 6.2) - 0.5;
+    const r = RI + (R0 - RI) * v + lip * 0.008 * n;
+    const y = H + lip * (0.022 + 0.012 * n);
+    return [cx * r, y, sz * r];
+  };
+  addSurfaceGrid(b, rimSurf, { segs: 32, rings: 3, part: 2, ref: () => [0, 1, 0] });
+  // Molten lava pool at the bottom of the open crater (upward-facing disc).
+  const discSegs = 32, discRings = 3;
+  const lavaY = FY + 0.006;
+  const lavaVert = (i, j) => {
+    const th = ((i % discSegs) / discSegs) * TAU;
+    const rr = (j / discRings) * FR * 1.02;
+    const y = lavaY + 0.012 * Math.sin(th * 3 + rr * 18) * (j / discRings);
+    return [Math.cos(th) * rr, y, Math.sin(th) * rr];
+  };
+  for (let j = 0; j < discRings; j++) {
+    for (let i = 0; i < discSegs; i++) {
+      const p00 = lavaVert(i, j), p10 = lavaVert(i + 1, j), p01 = lavaVert(i, j + 1), p11 = lavaVert(i + 1, j + 1);
+      b.push(p00, [0, 1, 0], 3); b.push(p01, [0, 1, 0], 3); b.push(p10, [0, 1, 0], 3);
+      b.push(p10, [0, 1, 0], 3); b.push(p01, [0, 1, 0], 3); b.push(p11, [0, 1, 0], 3);
+    }
+  }
+  return b.finish();
+}
+
 // ----------------------------------------------------------------- matrices --
 // M = T(x,y,z) * Ry(yaw) * Rx(spin) * S(radius), column-major 16 floats.
 export function writeExtObjectMatrix(out, x, y, z, radius, yaw, spin) {

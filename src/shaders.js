@@ -4430,6 +4430,15 @@ Pat triPattern(vec3 p, float id, float seed, float t) {
   );
 }
 
+// Helpers for the 2-pixel crystal texture blur kernel.
+Pat patZero() { return Pat(0.0, 0.0, 0.0, 0.0); }
+void patAccum(inout Pat acc, Pat s, float w) {
+  acc.h += s.h * w;
+  acc.tint += s.tint * w;
+  acc.glow += s.glow * w;
+  acc.rough += s.rough * w;
+}
+
 void main() {
   vec3 N0 = normalize(vWorldNormal);
   vec3 V = normalize(uCamPos - vWorldPos);
@@ -4437,8 +4446,24 @@ void main() {
   float patOn = smoothstep(0.5, 1.5, uPattern);
 
   // per-weapon object-space procedural material detail at 2x resolution
-  // (double the pattern sampling frequency: vObjPos * 2.6).
-  Pat pat = triPattern(vObjPos * 2.6, uPattern, uSeed, uTime);
+  // (double the pattern sampling frequency: vObjPos * 2.6), blurred by
+  // 2 screen pixels with a 5-tap cross kernel (center 0.36, +/-2 px axis
+  // taps 0.16 each). dFdx/dFdy of the pattern coordinate give the exact
+  // object-space footprint of one screen pixel.
+  const float CRYSTAL_BLUR_PX = 2.0;
+  vec3 patPos = vObjPos * 2.6;
+  vec3 patDx = dFdx(patPos) * CRYSTAL_BLUR_PX;
+  vec3 patDy = dFdy(patPos) * CRYSTAL_BLUR_PX;
+  Pat pat = patZero();
+  if (uPattern > 0.5) {
+    patAccum(pat, triPattern(patPos, uPattern, uSeed, uTime), 0.36);
+    patAccum(pat, triPattern(patPos + patDx, uPattern, uSeed, uTime), 0.16);
+    patAccum(pat, triPattern(patPos - patDx, uPattern, uSeed, uTime), 0.16);
+    patAccum(pat, triPattern(patPos + patDy, uPattern, uSeed, uTime), 0.16);
+    patAccum(pat, triPattern(patPos - patDy, uPattern, uSeed, uTime), 0.16);
+  } else {
+    pat = triPattern(patPos, uPattern, uSeed, uTime);
+  }
 
   // Height-gradient bump normal (screen-space derivatives, no geometry cost).
   // Bump depth is 25% of the original strength (75% less bumpy).

@@ -12,7 +12,7 @@ import {
 } from './ext_plants.js';
 import {
   buildBowlingBallMesh, buildCoconutMesh, buildCoconutHalfMesh, buildBeachBallMesh,
-  buildGumballMesh, buildPumpkinMesh, buildAsteroidMesh,
+  buildGumballMesh, buildPumpkinMesh, buildAsteroidMesh, buildVolcanoMesh,
   EXT_OBJECT_KIND, EXT_OBJECT_MESH, writeExtObjectMatrix,
 } from './ext_objects.js';
 import {
@@ -201,7 +201,8 @@ export function initExtRenderer(gl, sphereMesh) {
     cactus: uploadPlantMesh(gl, buildCactusMesh()),
   };
   // Procedural 3D thrown / bouncing objects (EXTOBJ program): bowling ball,
-  // coconut + cracked halves, beach ball, gumball, pumpkin and asteroid.
+  // coconut + cracked halves, beach ball, gumball, pumpkin, asteroid and the
+  // open-topped Volcano cone world prop.
   R.objMeshes = {
     bowling: uploadObjectMesh(gl, buildBowlingBallMesh()),
     coconut: uploadObjectMesh(gl, buildCoconutMesh()),
@@ -210,6 +211,7 @@ export function initExtRenderer(gl, sphereMesh) {
     gumball: uploadObjectMesh(gl, buildGumballMesh()),
     pumpkin: uploadObjectMesh(gl, buildPumpkinMesh()),
     asteroid: uploadObjectMesh(gl, buildAsteroidMesh()),
+    volcano: uploadObjectMesh(gl, buildVolcanoMesh()),
   };
   // Procedural 3D animals + humanoid actors (EXTANIMAL program, same vertex
   // layout as plants): Noodles the Goose, Purrcy the Cat, Kaiju, Slippery Eel,
@@ -438,6 +440,7 @@ export function drawExtRenderer(R, params) {
       }
     }
     if (!has3D && shower && shower.kind === 'gumball' && shower.items && shower.items.length > 0) has3D = true;
+    if (!has3D && ext.volcano) has3D = true;
     if (has3D) {
       op.use();
       gl.uniformMatrix4fv(op.u('uViewProj'), false, viewProj);
@@ -475,6 +478,16 @@ export function drawExtRenderer(R, params) {
           const alpha = clamp01((shower.spawnDuration + 4.5 - it.age) / 1.2);
           const c = it.color || [1, 1, 1];
           drawObject('gumball', 4, it.x, it.y, it.z, it.r, it.wave || 0, it.rot || 0, it.wave || 0, c[0], c[1], c[2], alpha);
+        }
+      }
+      // Volcano world prop: real 3D open-topped cone (grows out of the floor,
+      // shrinks toward the end, then fades out with the eruption).
+      if (ext.volcano) {
+        const v = ext.volcano;
+        const grow = smooth01(clamp01(v.age / 0.8)) * (1 - smooth01(clamp01((v.age - (v.duration - 1.5)) / 1.5)) * 0.75);
+        const alpha = clamp01((v.duration - v.age) / 0.5) * clamp01(v.age / 0.2);
+        if (grow > 0.004) {
+          drawObject('volcano', 7, v.x, v.y, v.z, 0.64 * grow, v.seed || 0, 0, v.seed || 0, 1, 1, 1, alpha);
         }
       }
       gl.disable(gl.BLEND);

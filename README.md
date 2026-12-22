@@ -1273,7 +1273,7 @@ The repository-side pieces are already in place:
 | `manifest.webmanifest` | Installable PWA manifest: `name`/`short_name` SpaceBalls, root `id`/`scope`/`start_url` (`/`), `display: standalone`, `orientation: landscape`, deep-space `#05030f` theme/background, `theme_color_dark: #000000`, `icons`: `icons/icon-192.png`, `icons/icon-512.png` (`any`), `icons/icon-512-maskable.png` (`maskable`) and `icons/icon-48-monochrome.png` (`monochrome`). |
 | `index.html` + `style.css` | Minimal mixed-reality shell: the compact **`#launch-gate`** (the only 2D screen: icon, SPACEBALLS title, `Mixed Reality - Meta Quest 3 / 3S`, status line, error box, **Enter Mixed Reality** retry button, privacy-policy link), an inline XR bootstrap script that requests `immersive-ar` during HTML parsing for installed TWA launches (Digital Goods service / standalone display mode / `android-app://` referrer; skipped when offline or insecure), the in-headset DOM-overlay HUD (`#xr-overlay`) and the hidden dormant desktop HUD. **All landing/intro page markup, styles and `src/landing.js` were removed**; the Desktop Preview / Leave preview buttons are gone. |
 | `icons/icon-*.png` | Published icons (192, 512 `any`, 512 `maskable`) rendered from the designer artwork `icons/Designer.png` (1254?1254, full-bleed, fully opaque RGBA PNGs; `Designer.png` stays in the repo as source art but is excluded from deployment). The 512 px icon also serves as the 512?512 store listing icon. `scripts/generate-icons.mjs` (`npm run icons`) is only a procedural fallback and refuses to overwrite existing icons unless `--force` is passed. |
-| `sw.js` | Service worker (`spaceballs-v6-1`): precaches the app shell (HTML/CSS/manifest/privacy + all four manifest icons + every `src/*.js`; no landing.js), purges older `spaceballs-*` caches on activate, `skipWaiting()` + `clients.claim()`. Navigations and shell files are **network-first** (a deploy is picked up immediately) with a cached `index.html` fallback offline; `audio/**` is **stale-while-revalidate**; `/api/`, `/tests/`, `/.well-known/` and `sw.js` are never intercepted. **Bump `CACHE_VERSION` on every deploy.** Registered best-effort on load from `src/main.js`. |
+| `sw.js` | Service worker (`spaceballs-v6-2`): precaches the app shell (HTML/CSS/manifest/privacy + all four manifest icons + every `src/*.js`; no landing.js), purges older `spaceballs-*` caches on activate, `skipWaiting()` + `clients.claim()`. Navigations and shell files are **network-first** (a deploy is picked up immediately) with a cached `index.html` fallback offline; `audio/**` is **stale-while-revalidate**; `/api/`, `/tests/`, `/.well-known/` and `sw.js` are never intercepted. **Bump `CACHE_VERSION` on every deploy.** Registered best-effort on load from `src/main.js`. |
 | `privacy.html` | Store-ready privacy policy linked from the launch gate: no accounts/ads/analytics, no personal data collected, passthrough camera/depth data processed on-device and never recorded or transmitted, on-device cache explanation, hosting logs, data deletion requests (public GitHub issue tracker), children, changes and contact sections. |
 | `src/main.js` | App modes `gate` / `xr` / `desktop` (dormant). **Direct mixed-reality launch**: installed TWA is detected from launch signals - `window.getDigitalGoodsService` (Meta WebXR PWA guide), `matchMedia('(display-mode: standalone)')` / `fullscreen`, or `document.referrer` starting with `android-app://` (covers the store WebXR PWA **and** adb-sideloaded signed APKs where Digital Goods may be absent) - and `launchIntoMR()` / `enterXR()` request `immersive-ar` immediately after page load with no feature-detection await and no tap. A store-installed PWA without standalone display mode is also detected via `window.getDigitalGoodsService` + confirmed `immersive-ar` support. A regular browser tab with XR support shows the gate with **Enter Mixed Reality** (tap = user activation); without XR it explains Meta Quest 3 / 3S is required. If a session closes within 2.5 s of starting, the gate shows the Quest Browser v150 instant-teardown hint. **Desktop preview disabled** (`DESKTOP_PREVIEW_ENABLED = false`, no preview buttons/listeners/params). **Offline notice** + automatic retry on `online`; friendly error copy with detail + `adb reverse` hint only on `localhost`/`127.0.0.1`; hidden-session pause via `visibilitychange`. |
 | `src/xr.js` | `XRSessionController` takes an `onVisibility` callback, registers `visibilitychange` on the session (removed on `end`) and reports `session.visibilityState`. `start()` first consumes a session pre-requested by the index.html inline bootstrap (`window.__sballsXrBoot`), then falls back to its own `requestSession('immersive-ar')` attempts. Cancels viewer/controller hit-test sources on session end and drops hit-test requests that resolve after their input source disappeared. |
@@ -4193,7 +4193,12 @@ lightning, balllightning, staticcling, rift, spin, energygel, vaporwave, fastfor
   thin-film iridescence and pulsing emissive veins/stars/circuit traces. **Tuned detail:** bump depth is
   75% subtler (`0.003 + 0.0125 * patOn` vs the original `0.012 + 0.05 * patOn`), height shading contrast
   is reduced 75% (`0.93 + 0.11 * h` vs `0.72 + 0.44 * h`), and pattern texture resolution is
-  doubled (`vObjPos * 2.6` - double the sampling frequency for finer crystal detail).
+  doubled (`vObjPos * 2.6` - double the sampling frequency for finer crystal detail). **2-pixel blur:**
+  the pattern fields `h` / `tint` / `glow` / `rough` are blurred with a 5-tap cross kernel
+  (`CRYSTAL_BLUR_PX = 2.0`: center weight 0.36 plus `±2 px` X/Y taps at 0.16 each). Tap offsets are
+  `dFdx/dFdy(vObjPos * 2.6) * 2.0`, i.e. exactly two screen pixels of the pattern coordinate, and the
+  blur only runs for patterned crystals (`uPattern > 0.5`) so classic powerups (bananas/chain/stickies)
+  keep their original shading and cost.
 - **Tests** - `tests/shader-check.html` compiles the upgraded `powerup` program (`POWERUP_VS/FS`), and
   `tests/crystal-textures.test.mjs` verifies all 156 weapons have a style/pattern/seed/accent, unique seeds
   within families, spawnPowerup fields, renderer uniform wiring and shader/README research tokens.
@@ -4297,7 +4302,7 @@ cherry-blossom tree:
 
 The round-ish extended projectiles that used to be stacks of 2D glow/dot sprites are now real
 procedural 3D objects, built in `src/ext_objects.js` and shaded by the `EXTOBJ` program
-(`EXTOBJ_VS`/`EXTOBJ_FS`, selected by `uKind` 0-6 in `src/ext_shaders.js`):
+(`EXTOBJ_VS`/`EXTOBJ_FS`, selected by `uKind` 0-7 in `src/ext_shaders.js`):
 
 | Kind | Object (weapons) | 3D geometry | Procedural material |
 |---:|---|---|---|
@@ -4308,13 +4313,16 @@ procedural 3D objects, built in `src/ext_objects.js` and shaded by the `EXTOBJ` 
 | 4 | Gumball (`gumballmachinegun`, `gumballshower`) | 16x11 glossy sphere | Marbled candy swirl tinted by the projectile colour, candy specular + Fresnel rim; shower pieces fade out over 1.2 s |
 | 5 | Pumpkin (`pumpkin`) | Squat 10-ribbed sphere (40x24, ribs as real section modulation) + curved woody stem | Orange rind with rib grooves, mottling, pores, sheen, carved jack-o'-lantern eyes + jagged mouth with pulsing ember glow |
 | 6 | Asteroid (`asteroid`, `asteroidShard`) | Lumpy displaced rock from domain-warped value noise + ridged creases (26x18) | Layered rock palette from fBm, strata bands, dark crevices, 3D cellular impact craters with raised rims |
+| 7 | Volcano (`volcano` world prop) | **Open-topped cone**: displaced basalt outer flank (32x12), descending inner crater wall (32x8), rounded irregular crater rim lip (32x3) and a molten lava pool disc at the bottom (32x3); parts 0 flank / 1 inner wall / 2 rim lip / 3 lava pool | Dark basalt strata + ash mottling, glowing lava rivulets running down the flanks, hot cracked crater walls, scorched ember-lit rim, and an animated churning lava pool visible through the open top |
 
 - **Renderer** (`src/ext_render.js`): `initExtRenderer` compiles the `ext-obj` program and uploads the
-  seven meshes (pos3 + normal3 + part1); `drawExtRenderer` draws ball-mode projectiles and Gumball Shower
-  pieces with depth write/test before the transparent sprites. Matrices are `T * Ry(yaw) * Rx(spin) * S(radius)`
+  eight meshes (pos3 + normal3 + part1); `drawExtRenderer` draws ball-mode projectiles, Gumball Shower
+  pieces and the Volcano cone with depth write/test before the transparent sprites. Matrices are `T * Ry(yaw) * Rx(spin) * S(radius)`
   from `writeExtObjectMatrix` (reusing one scratch Float32Array); the 2D body sprites for these
   behaviours (and gumball shower pieces) were removed from `src/extended_update.js` while the physics,
-  collisions and gameplay are untouched.
+  collisions and gameplay are untouched. The Volcano's old billboard `SHAPE.tri` + `SHAPE.puff` cone
+  sprites in `src/extended_world.js` are gone: `ext.volcano` drives the 3D mesh (grow-out / shrink
+  scaling + end fade) while the lava fountain, ash plume and lava bombs keep using sprites/balls.
 - **Cactus is a real ribbed 3D object like the mushroom toadstools**: `buildCactusMesh` in
   `src/ext_plants.js` now sweeps ribbed tubes along the main column and both bent arms — each section
   radius is modulated by `cos(8 * angle)` so rib crests are true surface geometry with finite-difference
@@ -4344,10 +4352,11 @@ procedural 3D objects, built in `src/ext_objects.js` and shaded by the `EXTOBJ` 
   - Asteroid references (Topicrooms procedural asteroid in BlinkScript, Urho3D forum, Blender crater
     tutorials): start from a sphere/icosahedron, displace with ridged fBm + domain warp, carve craters
     via cellular/Voronoi fields -> displaced mesh + 3D crater cells in the shader.
-- **Tests**: `tests/extended-visuals.test.mjs` adds a dedicated test for the seven object meshes (finite
+- **Tests**: `tests/extended-visuals.test.mjs` adds a dedicated test for the eight object meshes (finite
   attributes, unit normals, part ids, bowling-ball hole indentation, coconut-half bowl parts, pumpkin
-  stem/ribs, asteroid lumpiness, behaviour-to-kind mapping and object matrix orthonormality), and the
-  shader checks cover `EXTOBJ` tokens; `tests/shader-check.html` compiles `ext-3d-objects`.
+  stem/ribs, asteroid lumpiness, volcano open-top rim radius/hollow crater/normal orientation,
+  behaviour-to-kind mapping and object matrix orthonormality), and the shader checks cover `EXTOBJ`
+  tokens; `tests/shader-check.html` compiles `ext-3d-objects`.
 
 ### 3D animals: Noodles the Goose, Purrcy the Cat, Kaiju, the Samurai and the rest
 
