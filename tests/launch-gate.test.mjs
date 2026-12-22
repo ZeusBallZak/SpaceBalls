@@ -67,7 +67,7 @@ test('index.html is the minimal mixed-reality shell: launch gate + XR overlay HU
   assert.ok(!/Desktop Preview|Pico|Oculus|Quest 2|Vision Pro/i.test(gate), 'gate copy mentions Meta Quest 3 / 3S only and no desktop preview');
   // XR DOM-overlay HUD + hidden dormant desktop HUD remain.
   assert.ok(html.includes('id="xr-overlay"') && html.includes('id="btn-exit"') && html.includes('id="xr-weapon"'), 'in-headset overlay HUD');
-  assert.ok(/<div id="desktop-hud" class="desktop-hud hidden">/.test(html) && html.includes('id="desk-loading"'), 'dormant desktop HUD stays hidden');
+  assert.ok(/<div id="desktop-hud" class="desktop-hud hidden">/.test(html) && !html.includes('desk-loading') && !html.includes('Loading assets'), 'dormant desktop HUD stays hidden without the loading bar');
   assert.ok(!html.includes('btn-preview') && !html.includes('btn-leave-preview'), 'no desktop preview buttons');
   // Order: gate → XR HUD → desktop HUD → main script.
   assert.ok(html.indexOf('id="launch-gate"') < html.indexOf('id="xr-overlay"') && html.indexOf('id="xr-overlay"') < html.indexOf('id="desktop-hud"'), 'document order');
@@ -80,7 +80,7 @@ test('launch gate styles: compact card, icon emblem, accessible button + respons
   assert.ok(css.includes('.btn.primary {') && css.includes('.btn-orbit {') && css.includes('.btn:disabled {'), 'button styles kept for the gate');
   assert.ok(css.includes('@media (max-width: 820px)') && css.includes('@media (max-width: 560px)'), 'responsive gate rules');
   assert.ok(css.includes('@media (prefers-reduced-motion: reduce)') && css.includes('animation: none !important;'), 'reduced motion rules');
-  assert.ok(css.includes('.xr-overlay {') && css.includes('.desktop-hud') && css.includes('.loading-ring'), 'XR HUD, dormant desktop HUD and loading overlay styles intact');
+  assert.ok(css.includes('.xr-overlay {') && css.includes('.desktop-hud') && !css.includes('.loading-overlay') && !css.includes('.loading-ring'), 'XR HUD and dormant desktop HUD styles intact; loading bar styles removed');
   // balanced braces
   let depth = 0;
   for (const ch of css) { if (ch === '{') depth++; else if (ch === '}') depth--; assert.ok(depth >= 0, 'CSS braces balanced'); }

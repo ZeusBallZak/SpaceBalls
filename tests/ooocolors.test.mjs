@@ -367,8 +367,9 @@ test('wiring: scene draws the full-screen ooo-colors-filter pass (hue/intensity/
   assert.ok(scene.includes('oooColors,') && scene.includes('if (oooColors && oooColors.intensity > 0.004)'), 'renderView consumes oooColors state');
   assert.ok(scene.includes("op.u('uHue')") && scene.includes("op.u('uIntensity')") && scene.includes("op.u('uMaxAlpha')") && scene.includes("op.u('uTime')") && scene.includes('this.emptyVao'), 'filter uniforms + fullscreen triangle');
   const filterPos = scene.indexOf('Ooo the colors hue filter');
-  const loadingPos = scene.indexOf('camera-locked loading HUD ring', filterPos);
-  assert.ok(filterPos > 0 && loadingPos > filterPos, 'filter drawn before the loading HUD ring');
+  assert.ok(filterPos > 0, 'ooo-colors filter pass present');
+  assert.ok(!scene.includes('loadingProg') && !scene.includes('camera-locked loading HUD ring'), 'loading HUD ring removed');
+  assert.ok(filterPos < scene.indexOf('if (ext && this.extRenderer)', filterPos), 'filter drawn before extended overlays');
   assert.ok(scene.includes('OOOCOLORS_VS') && scene.includes('OOOCOLORS_FS'));
 
   const main = read('src/main.js');

@@ -2,9 +2,9 @@
 //
 // The game must not launch until every asset is ready. `AssetLoader` collects
 // named, weighted tasks, runs them all concurrently, reports a monotonic 0..1
-// progress value to listeners (feeding the circular loading overlay) and
+// progress value to listeners (feeding the asset loading gate) and
 // resolves `ready` once every task has settled. A task that fails counts as
-// settled so a missing optional asset can never hang the loading screen (the
+// settled so a missing optional asset can never hang the loading gate (the
 // audio system falls back to synthesized sounds in that case).
 
 export class AssetLoader {

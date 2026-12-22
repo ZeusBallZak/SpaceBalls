@@ -280,7 +280,7 @@ export class AudioFx {
     this.fartBuffers = [];
     this.fartLoading = null;
     this.fartLoadedUrls = new Set();
-    // preload progress tracking (loading screen gate)
+    // preload progress tracking (asset loading gate)
     this._onSampleProgress = null;
     this._preloadListeners = new Set();
     this._preloadProgress = 0;
@@ -289,7 +289,7 @@ export class AudioFx {
   }
 
   // Every pre-calculated audio asset file (voices, explosions, missile launch,
-  // minigun, shotgun, nuclear). Used by the loading screen to wait for all
+  // minigun, shotgun, nuclear). Used by the asset loader to wait for all
   // assets before launching the game.
   sampleFiles() {
     return [

@@ -119,8 +119,6 @@ import {
   SPIN_FS,
   ASCENSION_VS,
   ASCENSION_FS,
-  LOADING_VS,
-  LOADING_FS,
   SAKURA_VS,
   SAKURA_FS,
   SAKURA_PETAL_VS,
@@ -477,7 +475,6 @@ export class SceneRenderer {
     this.riftProg = createProgram(gl, RIFT_VS, RIFT_FS, 'rift-tear');
     this.spinProg = createProgram(gl, SPIN_VS, SPIN_FS, 'spin-vortex');
     this.ascensionProg = createProgram(gl, ASCENSION_VS, ASCENSION_FS, 'ascension-beam');
-    this.loadingProg = createProgram(gl, LOADING_VS, LOADING_FS, 'loading-ring');
     this.sakuraTreeProg = createProgram(gl, SAKURA_VS, SAKURA_FS, 'sakura-tree');
     this.sakuraPetalProg = createProgram(gl, SAKURA_PETAL_VS, SAKURA_PETAL_FS, 'sakura-petal');
     this.discoProg = createProgram(gl, DISCO_VS, DISCO_FS, 'disco-planet');
@@ -498,7 +495,7 @@ export class SceneRenderer {
     // Planet programs (legacy types 0..7 + four sci-fi pattern-family groups)
     // are compiled asynchronously so the large procedural-noise shaders never
     // freeze the landing page on drivers with slow shader compilers (ANGLE
-    // D3D11/HLSL). The loading gate waits for `whenPlanetShadersReady`.
+    // D3D11/HLSL). The asset loader waits for `whenPlanetShadersReady`.
     this.planetProgs = new Array(PLANET_PROGRAMS.length).fill(null);
     this.planetShadersReady = false;
     this.planetShaderDone = 0;
@@ -1752,7 +1749,6 @@ export class SceneRenderer {
     ascension,
     sakura,
     disco,
-    loading,
     stickies,
     stickyShards,
     basketballs,
@@ -4030,27 +4026,6 @@ export class SceneRenderer {
       gl.uniform1f(op.u('uIntensity'), oooColors.intensity);
       gl.uniform1f(op.u('uMaxAlpha'), OOO_COLORS_MAX_ALPHA);
       gl.uniform1f(op.u('uTime'), oooColors.age || 0);
-      gl.bindVertexArray(this.emptyVao);
-      gl.drawArrays(gl.TRIANGLES, 0, 3);
-      gl.disable(gl.BLEND);
-      gl.depthMask(true);
-      gl.enable(gl.DEPTH_TEST);
-    }
-
-    // ------------------------------------- camera-locked loading HUD ring ---
-    // Rendered in NDC at the end of every view (once per eye in XR) so the
-    // loading circle is a HUD stuck to the player: it stays centred in front
-    // of them, visible through any head rotation, until loading reaches 100%.
-    if (loading) {
-      const lp = this.loadingProg;
-      lp.use();
-      gl.disable(gl.DEPTH_TEST);
-      gl.depthMask(false);
-      gl.enable(gl.BLEND);
-      gl.blendFuncSeparate(gl.ONE, gl.ONE_MINUS_SRC_ALPHA, gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
-      gl.uniform1f(lp.u('uProgress'), Math.max(0, Math.min(1, loading.progress ?? 0)));
-      gl.uniform1f(lp.u('uAspect'), viewportW > 0 && viewportH > 0 ? viewportW / viewportH : 1);
-      gl.uniform1f(lp.u('uTime'), time);
       gl.bindVertexArray(this.emptyVao);
       gl.drawArrays(gl.TRIANGLES, 0, 3);
       gl.disable(gl.BLEND);

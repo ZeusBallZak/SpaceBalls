@@ -1,4 +1,4 @@
-// Asset loading gate tests (circular loading overlay, preload progress):
+// Asset loading gate tests (no loading bar/ring UI, preload progress):
 // `node tests/loader.test.mjs`
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -226,68 +226,52 @@ test('AudioFx.preloadAll completes immediately (progress 1) when Web Audio is un
   assert.deepEqual(seen, [0, 1]);
 });
 
-// --------------------------------------------- loading overlay UI wiring ---
+// --------------------------------------------- loading bar removal / gate ---
 
-test('index.html defines the desktop circular loading overlay; XR draws the loading ring as a camera-locked GL HUD', () => {
+test('loading assets bar/ring is removed from the page/CSS; gameplay still waits for the asset loader', () => {
   const html = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
-  const xrStart = html.indexOf('id="xr-overlay"');
-  const deskStart = html.indexOf('id="desktop-hud"');
-  const deskLoading = html.indexOf('id="desk-loading"');
-  assert.ok(xrStart >= 0, 'XR DOM overlay exists for the HUD chips');
-  assert.ok(html.indexOf('id="xr-loading"') < 0, 'no DOM loading card in XR (the camera-locked GL loading ring HUD replaces it)');
-  assert.ok(deskStart >= 0 && deskLoading > deskStart, 'desk-loading lives inside the desktop HUD');
-  const chunk = html.slice(deskLoading, deskLoading + 900);
-  assert.ok(chunk.includes('class="loading-overlay hidden"'), 'desk-loading starts hidden');
-  assert.ok(chunk.includes('class="loading-ring"'), 'desk-loading has a ring');
-  assert.ok(/<svg[^>]*viewBox="0 0 120 120"/.test(chunk), 'desk-loading has the SVG ring');
-  assert.ok(chunk.includes('class="loading-track"'), 'desk-loading has a track circle');
-  assert.ok(chunk.includes('class="loading-fill"'), 'desk-loading has a progress circle');
-  assert.ok(chunk.includes('class="loading-num"'), 'desk-loading has the percentage counter');
-  assert.ok(chunk.includes('Loading assets'), 'desk-loading has a label');
-  const scene = fs.readFileSync(path.join(root, 'src', 'scene.js'), 'utf8');
-  assert.ok(scene.includes("createProgram(gl, LOADING_VS, LOADING_FS, 'loading-ring')") && scene.includes('this.loadingProg'), 'XR loading HUD ring program compiled');
-  const src = fs.readFileSync(path.join(root, 'src', 'main.js'), 'utf8');
-  assert.ok(src.includes('loading: app.loading ? { progress: Math.max(0, Math.min(1, app.loadingShownPct / 100)) } : null,'), 'XR passes the loading progress into the camera-locked HUD ring');
-});
-
-test('style.css styles the circular loading ring, percentage counter and overlays', () => {
   const css = fs.readFileSync(path.join(root, 'style.css'), 'utf8');
-  assert.ok(css.includes('.loading-overlay'), 'overlay layout');
-  assert.ok(css.includes('#desk-loading'), 'desktop overlay positioning');
-  assert.ok(css.includes('.loading-ring svg'), 'ring svg');
-  assert.ok(css.includes('stroke-dasharray: 326.726'), 'ring circumference dasharray');
-  assert.ok(css.includes('stroke-dashoffset: 326.726'), 'ring starts empty');
-  assert.ok(css.includes('transition: stroke-dashoffset'), 'ring animates smoothly');
-  assert.ok(css.includes('.loading-num'), 'percentage counter style');
-  assert.ok(css.includes('.loading-pct'), 'counter centered in the ring');
-});
-
-test('main.js gates the desktop and XR launch on the asset loader with the circular overlay', () => {
   const src = fs.readFileSync(path.join(root, 'src', 'main.js'), 'utf8');
+
+  // No loading bar/ring markup or styles anywhere in the page.
+  for (const gone of ['desk-loading', 'loading-overlay', 'loading-card', 'loading-ring', 'loading-pct', 'loading-num', 'loading-label', 'Loading assets', 'xr-loading']) {
+    assert.ok(!html.includes(gone), 'index.html no longer contains ' + gone);
+  }
+  for (const gone of ['.loading-overlay', '#desk-loading', '.loading-card', '.loading-ring', '.loading-num', '.loading-label']) {
+    assert.ok(!css.includes(gone), 'style.css no longer contains ' + gone);
+  }
+  assert.ok(src.includes('function beginLoading() {') && src.includes('function endLoading() {'), 'asset loading gate functions kept');
+  for (const gone of ['paintLoading', 'showLoadingOverlay', 'updateLoadingOverlay', 'deskLoading', 'app.loadingShownPct', 'app.loadingSince']) {
+    assert.ok(!src.includes(gone), 'main.js no longer contains ' + gone);
+  }
+
+  // Procedural + audio assets still count toward the gate and preload starts at startup.
   assert.ok(src.includes("assets.add('procedural'"), 'procedural assets counted');
   assert.ok(src.includes("assets.add('audio', 12"), 'audio task counted in the loading gate (56 sample files)');
   assert.ok(src.includes('assets.start()'), 'preload starts at startup');
-  assert.ok(src.includes("beginLoading('desktop')"), 'desktop enters loading before launching');
-  assert.ok(src.includes("beginLoading('xr')"), 'XR enters loading before launching');
-  assert.ok(src.includes('function paintLoading'), 'loading painter');
-  assert.ok(src.includes('function showLoadingOverlay'), 'overlay visibility toggling');
-  assert.ok(src.includes('function updateLoadingOverlay'), 'loading progress / readiness');
-  assert.ok(src.includes('deskLoading') && !src.includes('xrLoading'), 'desktop DOM overlay wired; XR uses the camera-locked GL loading HUD ring');
-  // desktop gameplay only launches after the loading gate completed
+
+  // Desktop gameplay only launches after every asset finished loading.
   const deskFrame = src.slice(src.indexOf('function desktopFrame'));
   const gate = deskFrame.indexOf('if (app.loading)');
   assert.ok(gate >= 0, 'desktopFrame checks the loading state');
-  assert.ok(deskFrame.indexOf('endLoading(\'desktop\')', gate) > gate, 'ends loading before launch');
-  assert.ok(deskFrame.indexOf('game.spawnPlanet(previewCtx)', gate) > deskFrame.indexOf('endLoading(\'desktop\')', gate), 'initial planets spawn after loading finishes');
-  // XR gameplay (game.update) sits in the else branch of the loading gate
+  const deskEnd = deskFrame.indexOf('endLoading();', gate);
+  assert.ok(deskEnd > gate, 'desktop ends loading before launch');
+  assert.ok(deskFrame.indexOf('assets.finished', gate) > gate && deskFrame.indexOf('assets.finished', gate) < deskEnd, 'desktop launches once assets.finished');
+  assert.ok(deskFrame.indexOf('game.spawnPlanet(previewCtx)', gate) > deskEnd, 'initial planets spawn after loading finishes');
+
+  // XR gameplay (game.update) sits in the else branch of the loading gate and
+  // starts as soon as assets.finished is true.
   const xrFrame = src.slice(src.indexOf('function onXRFrame'));
   const xrGate = xrFrame.indexOf('if (app.loading)');
   assert.ok(xrGate >= 0, 'onXRFrame checks the loading state');
+  const xrEnd = xrFrame.indexOf('endLoading();', xrGate);
+  assert.ok(xrEnd > xrGate, 'XR ends loading when ready');
+  assert.ok(xrFrame.indexOf('assets.finished', xrGate) > xrGate && xrFrame.indexOf('assets.finished', xrGate) < xrEnd, 'XR launches once assets.finished');
   const xrElse = xrFrame.indexOf('} else {', xrGate);
   assert.ok(xrElse > xrGate, 'XR gameplay has an else branch');
   assert.ok(xrFrame.indexOf('game.update(dt,', xrGate) > xrElse, 'game.update only runs once loaded');
   assert.ok(xrFrame.indexOf('maybeGenerateStars()', xrGate) > xrElse, 'stars/gameplay start after loading');
-  assert.ok(xrFrame.indexOf("endLoading('xr')", xrGate) > xrGate, 'XR ends loading when ready');
+
   // firing is blocked while loading
   assert.ok(src.includes('if (app.loading) return; // game not launched yet'), 'doFire guarded while loading');
 });

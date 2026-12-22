@@ -57,7 +57,6 @@ const ui = {
   deskScore: $('desk-score'),
   deskDestroyed: $('desk-destroyed'),
   deskWeapon: $('desk-weapon'),
-  deskLoading: $('desk-loading'),
 };
 
 function rgbaCss(color, alpha = 1) {
@@ -168,9 +167,8 @@ function initApp(gl) {
   // Every procedural asset (fracture patterns, ship demolition patterns,
   // fireball + smoke atlases, environment map, ship meshes, ...) is built
   // synchronously above; the pre-calculated audio samples are fetched and
-  // decoded asynchronously. The circular loading overlay in front of the
-  // player (desktop and XR DOM overlay) tracks this loader, and neither mode
-  // launches gameplay until `assets.finished` is true.
+  // decoded asynchronously. Neither mode launches gameplay until
+  // `assets.finished` is true (no loading bar is shown).
   const assets = new AssetLoader();
   assets.add('procedural', 4, (report) => {
     report(1); // already built synchronously above
@@ -266,7 +264,7 @@ function initApp(gl) {
       if (pollXRControllersForCycle(app.session.inputSources, xrCycleState)) cycle = true;
     }
     // Only switch weapons during live gameplay (not while the launch gate is
-    // showing or behind the loading overlay).
+    // showing or while assets are still loading).
     if (cycle && app.mode !== 'gate' && !app.loading) {
       cycleWeaponFromController();
       return true;
@@ -297,73 +295,20 @@ function initApp(gl) {
     starFade: 1,
     starRegenVersion: 0,
     errorLogs: 0,
-    // asset-loading overlay state (shown in front of the player while loading)
+    // Asset loading gate: gameplay/input stay held until every asset is ready.
     loading: false,
-    loadingSince: 0,
-    loadingShownPct: 0,
   };
 
-  // ------------------------------------------------------ loading overlay ---
+  // ------------------------------------------------------ asset loading ---
 
-  const LOADING_RING_CIRCUMFERENCE = 2 * Math.PI * 52; // r = 52 in the SVG ring
-  const LOADING_MIN_MS = 700; // keep the circular loader visible at least this long
-
-  // Updates the circular progress ring + percentage counter in the desktop
-  // loading overlay. In XR the same ring is drawn by the renderer as a
-  // camera-locked WebGL HUD (see `loading` in renderView), fed from
-  // app.loadingShownPct, so it stays in front of the player on every view.
-  function paintLoading(pct) {
-    const clamped = Math.max(0, Math.min(100, pct));
-    const offset = LOADING_RING_CIRCUMFERENCE * (1 - clamped / 100);
-    const el = ui.deskLoading;
-    if (!el) return;
-    const fill = el.querySelector('.loading-fill');
-    if (fill) fill.style.strokeDashoffset = offset.toFixed(2);
-    const num = el.querySelector('.loading-num');
-    if (num) num.textContent = String(Math.round(clamped));
-  }
-
-  // Shows the desktop loading overlay for the given mode ('desktop' | 'xr' | null).
-  function showLoadingOverlay(mode, visible) {
-    if (ui.deskLoading) ui.deskLoading.classList.toggle('hidden', !(visible && mode === 'desktop'));
-  }
-
-  // Eases the displayed percentage toward the real asset progress and returns
-  // true once every asset is loaded AND the overlay has been shown long enough
-  // to read (the caller then hides it and launches the game).
-  function updateLoadingOverlay() {
-    const nowMs = performance.now();
-    const target = assets.progress * 100;
-    if (app.loadingShownPct < target) {
-      app.loadingShownPct = Math.min(
-        target,
-        app.loadingShownPct + Math.max(1.2, (target - app.loadingShownPct) * 0.22)
-      );
-    } else if (app.loadingShownPct > target) {
-      app.loadingShownPct = target;
-    }
-    if (assets.finished && nowMs - app.loadingSince >= LOADING_MIN_MS) {
-      app.loadingShownPct = 100;
-      paintLoading(100);
-      return true;
-    }
-    paintLoading(app.loadingShownPct);
-    return false;
-  }
-
-  // Begins the asset-loading gate for a mode: overlay in front of the player,
-  // percentage starting at 0 %, gameplay held until every asset is ready.
-  function beginLoading(mode) {
+  // Holds gameplay until every asset has finished loading. There is no
+  // loading bar/ring overlay; the player enters the scene as soon as possible.
+  function beginLoading() {
     app.loading = true;
-    app.loadingSince = performance.now();
-    app.loadingShownPct = 0;
-    paintLoading(0);
-    showLoadingOverlay(mode, true);
   }
 
-  function endLoading(mode) {
+  function endLoading() {
     app.loading = false;
-    showLoadingOverlay(mode, false);
   }
 
   function logXrError(err) {
@@ -707,11 +652,10 @@ function initApp(gl) {
     pollControllerWeaponCycle();
 
     if (app.loading) {
-      // Wait until ALL assets have loaded before launching the game. The
-      // circular loading overlay in the XR DOM overlay sits right in front of
-      // the player; the room scan above keeps accumulating behind it.
-      if (updateLoadingOverlay()) {
-        endLoading('xr');
+      // Wait until ALL assets have loaded before launching the game; the room
+      // scan above keeps accumulating meanwhile. No loading bar is shown.
+      if (assets.finished) {
+        endLoading();
         startAmbientMusic();
         app.xrLastTime = 0; // fresh dt on the first gameplay frame
         updateHud(true);
@@ -853,9 +797,6 @@ function initApp(gl) {
         ascension: game.ascension,
         sakura: game.sakura,
         disco: game.disco,
-        // Camera-locked loading HUD ring (drawn in NDC for each eye): stays in
-        // front of the player through any head rotation until loading hits 100%.
-        loading: app.loading ? { progress: Math.max(0, Math.min(1, app.loadingShownPct / 100)) } : null,
         proteinBar: game.proteinBar,
         fan: game.fan,
 
@@ -935,9 +876,9 @@ function initApp(gl) {
       ui.xrOverlay.classList.remove('hidden');
       document.body.classList.add('in-xr');
       app.xrStarting = false;
-      // Circular loading overlay in front of the player until every asset is
-      // ready; gameplay is held in onXRFrame while app.loading is true.
-      beginLoading('xr');
+      // Gameplay is held in onXRFrame while app.loading is true until every
+      // asset is ready; no loading bar is shown.
+      beginLoading();
       updateHud(true);
 
       session.requestAnimationFrame(onXRFrame);
@@ -957,7 +898,7 @@ function initApp(gl) {
       app.layer = null;
       app.depth = null;
       app.roomMap = null;
-      endLoading('xr');
+      endLoading();
       music.stop();
       document.body.classList.remove('in-xr');
       ui.xrOverlay.classList.add('hidden');
@@ -1013,7 +954,7 @@ function initApp(gl) {
     xrStartedAt = 0;
     cleanupXR();
     if (lived < 2500) {
-      // A healthy session stays up through the loading ring; a near-instant
+      // A healthy session stays up while assets load; a near-instant
       // teardown is typically a browser/OS fault (e.g. Quest Browser v150
       // ended immersive TWA sessions ~5 ms after xrBeginSession).
       showLaunchGate('The mixed-reality session closed right after starting. Update Meta Quest Browser to the latest version, then tap Enter Mixed Reality to try again.');
@@ -1028,7 +969,7 @@ function initApp(gl) {
     app.xrStarting = false;
     xrPaused = false;
     xrWasRunningMusic = false;
-    endLoading('xr');
+    endLoading();
     music.stop();
     app.xrCtrl = null;
     app.session = null;
@@ -1126,10 +1067,9 @@ function initApp(gl) {
 
     previewCtx = { headPos: hp, floorY: 0, placement: desktopPlacement };
 
-    // Wait for ALL assets before launching the game: the circular loading
-    // overlay is shown in front of the player until the loader finishes; the
-    // initial three planets are spawned in desktopFrame once loading is done.
-    beginLoading('desktop');
+    // Wait for ALL assets before launching the game; the initial three
+    // planets are spawned in desktopFrame once loading is done.
+    beginLoading();
     updateHud(true);
     desktop.last = performance.now();
     desktop.raf = requestAnimationFrame(desktopFrame);
@@ -1139,7 +1079,7 @@ function initApp(gl) {
     if (app.mode !== 'desktop') return;
     desktopMusicPaused = false;
     app.mode = 'gate';
-    endLoading('desktop');
+    endLoading();
     music.stop();
     cancelAnimationFrame(desktop.raf);
     if (document.pointerLockElement) document.exitPointerLock();
@@ -1202,11 +1142,10 @@ function initApp(gl) {
     pollControllerWeaponCycle();
 
     if (app.loading) {
-      // Hold the game until every asset has loaded: the circular loading
-      // overlay stays in front of the player the whole time (stars are already
-      // rendered behind it). Once ready, launch with the initial three planets.
-      if (updateLoadingOverlay()) {
-        endLoading('desktop');
+      // Hold the game until every asset has loaded (no loading bar is shown).
+      // Once ready, launch with the initial three planets.
+      if (assets.finished) {
+        endLoading();
         startAmbientMusic();
         game.fill();
         for (let i = 0; i < 3; i++) game.spawnPlanet(previewCtx);
@@ -1363,7 +1302,7 @@ function initApp(gl) {
   // through the same helper as the gamepad / XR "A" button. Suppress the
   // browser context menu in the desktop preview so right-click reaches the
   // game; works whether or not the pointer is locked, and is ignored while the
-  // launch gate is showing or the loading overlay is up.
+  // launch gate is showing or assets are still loading.
   canvas.addEventListener('contextmenu', (e) => {
     if (app.mode === 'desktop') e.preventDefault();
   });

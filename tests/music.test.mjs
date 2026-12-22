@@ -411,13 +411,13 @@ test('AudioFx mute propagates to the attached music and main.js starts/stops mus
   assert.ok(src.includes('music.start(audio.ctx, audio.master)'), 'music bus routed into the 50% master');
   // desktop: music starts after the loading gate and stops when leaving preview
   const deskFrame = src.slice(src.indexOf('function desktopFrame'));
-  const endDesk = deskFrame.indexOf("endLoading('desktop')");
+  const endDesk = deskFrame.indexOf('endLoading();');
   assert.ok(endDesk > 0 && deskFrame.indexOf('startAmbientMusic()', endDesk) > endDesk, 'desktop music starts when gameplay launches');
   const exitDesk = src.slice(src.indexOf('function exitDesktop'), src.indexOf('function desktopFrame'));
   assert.ok(exitDesk.includes('music.stop()'), 'desktop music stops on exit');
   // XR: music starts after the XR loading gate and stops on cleanup / failure
   const xrFrame = src.slice(src.indexOf('function onXRFrame'));
-  const endXr = xrFrame.indexOf("endLoading('xr')");
+  const endXr = xrFrame.indexOf('endLoading();');
   assert.ok(endXr > 0 && xrFrame.indexOf('startAmbientMusic()', endXr) > endXr, 'XR music starts when gameplay launches');
   const cleanup = src.slice(src.indexOf('function cleanupXR'), src.indexOf('// ----------------------------------------------------------- desktop preview'));
   assert.ok(cleanup.includes('music.stop()'), 'XR music stops on cleanup');

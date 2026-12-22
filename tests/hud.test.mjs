@@ -4,18 +4,14 @@
 //     banners in both the XR DOM overlay and the desktop HUD) are gone —
 //     collecting / cycling weapons only plays the pre-recorded voice line and
 //     updates the regular weapon chip.
-//  2) In XR the loading circle is a camera-locked WebGL HUD ring: a full-screen
-//     pass rasterised in NDC once per eye at the end of renderView, so it stays
-//     centred in front of the player through any head rotation until the
-//     loading percentage reaches 100%. The desktop preview keeps its fixed
-//     circular DOM loading overlay.
+//  2) The "Loading assets" bar/ring overlay is deleted from the DOM, CSS and
+//     WebGL HUD; the asset loading gate still holds gameplay until assets load.
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { WEAPONS } from '../src/game.js';
 import { VOICE_LINES } from '../src/audio.js';
-import { LOADING_VS, LOADING_FS } from '../src/shaders.js';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const read = (p) => fs.readFileSync(path.join(root, p), 'utf8');
@@ -67,90 +63,37 @@ test('all weapon-name billboards are deleted: no callout elements/CSS, and weapo
   assert.equal(Object.keys(VOICE_LINES).length, 156, '156 weapon voice lines (announcements are audio only)');
 });
 
-test('XR loading circle is a camera-locked WebGL HUD ring (full-screen NDC pass per view) fed by the smoothed loading progress', () => {
-  // ---- the shader pair ----
-  assert.ok(LOADING_VS.includes('gl_VertexID') && LOADING_VS.includes('gl_Position = vec4(p * 2.0 - 1.0, 0.0, 1.0);'), 'VS rasterises a full-screen triangle directly in NDC (head-locked)');
-  assert.ok(LOADING_VS.includes('out vec2 vScreen;') && LOADING_VS.includes('vScreen = p;'));
-  assert.ok(LOADING_FS.includes('uniform float uProgress;') && LOADING_FS.includes('uniform float uAspect;') && LOADING_FS.includes('uniform float uTime;'));
-  // circular ring arc that fills clockwise with progress
-  assert.ok(LOADING_FS.includes('float minA = min(uAspect, 1.0);') && LOADING_FS.includes('vec2 q = (vScreen - 0.5) * vec2(uAspect / minA, 1.0 / minA);'), 'square coordinates keep the circle round at any aspect');
-  assert.ok(LOADING_FS.includes('float R = 0.205 + 0.003 * sin(t * 2.6);') && LOADING_FS.includes('float sweep = prog * TAU;') && LOADING_FS.includes('float arcM = smoothstep(halfW + aa, halfW - aa, abs(r - R)) * (1.0 - smoothstep(sweep - cap, sweep + cap, ang));'), 'progress arc sweeps from 12 o\'clock');
-  assert.ok(LOADING_FS.includes('vec2 lead = vec2(sin(sweep), cos(sweep)) * R;') && LOADING_FS.includes('float leadGlow ='), 'glowing leading dot riding the arc');
-  assert.ok(LOADING_FS.includes('vec3 cA = vec3(0.35, 0.88, 1.0);') && LOADING_FS.includes('vec3 cB = vec3(0.62, 0.55, 1.0);') && LOADING_FS.includes('vec3 cC = vec3(1.0, 0.52, 0.86);'), 'cyan → violet → pink gradient');
-  // 7-segment percentage digits + "%" glyph inside the ring
-  assert.ok(LOADING_FS.includes('float sdSeg(vec2 p, vec2 a, vec2 b)') && LOADING_FS.includes('int digitMask(int d)') && LOADING_FS.includes('float sdDigit(vec2 p, int d)'));
-  assert.ok(LOADING_FS.includes('int pct = int(floor(prog * 100.0 + 0.001));') && LOADING_FS.includes('if (pct >= 100) {') && LOADING_FS.includes('} else if (pct >= 10) {'));
-  assert.ok(LOADING_FS.includes('"%" sign to the right of the digits') && LOADING_FS.includes('over(rgb, a, vec3(0.96, 0.98, 1.0), numA);'));
-  assert.ok(LOADING_FS.includes('outColor = vec4(rgb, a); // premultiplied alpha'));
-
-  // ---- scene: program + camera-locked pass at the end of renderView ----
-  const scene = read('src/scene.js');
-  assert.ok(scene.includes('LOADING_VS') && scene.includes('LOADING_FS'), 'shaders imported');
-  assert.ok(scene.includes("this.loadingProg = createProgram(gl, LOADING_VS, LOADING_FS, 'loading-ring')"), 'loading HUD program compiled');
-  assert.ok(scene.includes('    viewportH,\n    viewportW,') || scene.includes('    viewportH,\r\n    viewportW,'), 'renderView accepts viewportW for the aspect ratio');
-  assert.ok(scene.includes('    loading,\n') || scene.includes('    loading,\r\n'), 'renderView accepts loading');
-  const passStart = scene.indexOf('if (loading) {');
-  assert.ok(passStart > 0, 'loading HUD pass exists');
-  const pass = scene.slice(passStart, passStart + 1200);
-  assert.ok(pass.includes("lp.u('uProgress')") && pass.includes("lp.u('uAspect')") && pass.includes("lp.u('uTime')"), 'pass uploads progress / aspect / time');
-  assert.ok(pass.includes('viewportW / viewportH') && pass.includes('loading.progress ?? 0'), 'progress + aspect wiring');
-  assert.ok(pass.includes('gl.disable(gl.DEPTH_TEST)') && pass.includes('gl.depthMask(false)') && pass.includes('gl.bindVertexArray(this.emptyVao)') && pass.includes('gl.drawArrays(gl.TRIANGLES, 0, 3)'), 'full-screen overlay over everything');
-  // the pass runs once per view (inside renderView, which the XR loop calls for every eye)
-  const renderEnd = scene.indexOf('gl.bindVertexArray(null);\n  }\n\n  // Builds camera-facing additive ribbon quads');
-  assert.ok(renderEnd > passStart, 'loading pass sits at the very end of renderView (after the blue filter)');
-
-  // ---- main.js: XR frame feeds the ring while loading, for every eye view ----
-  const main = read('src/main.js');
-  const xrCall = main.indexOf('renderer.renderView({');
-  assert.ok(xrCall > 0, 'XR renderView call');
-  const xrBlock = main.slice(xrCall, main.indexOf('updateHud();', xrCall));
-  assert.ok(xrBlock.includes('viewportH: vp.height,') && xrBlock.includes('viewportW: vp.width,'), 'XR passes the per-eye viewport size');
-  assert.ok(xrBlock.includes('loading: app.loading ? { progress: Math.max(0, Math.min(1, app.loadingShownPct / 100)) } : null,'), 'XR passes the loading progress -> head-locked HUD ring');
-  assert.ok(main.includes("beginLoading('xr');"), 'XR session starts the loading gate');
-  assert.ok(main.includes('if (updateLoadingOverlay()) {') && main.includes("endLoading('xr');"), 'loading ends at 100 % and hides the ring');
-  assert.ok(main.includes('function beginLoading(mode) {') && main.includes('app.loading = true;') && main.includes('app.loadingShownPct = 0;'), 'beginLoading resets progress');
-  // the XR loop renders every frame even while loading (the loading branch only gates the simulation)
-  const xrFrameStart = main.indexOf('function onXRFrame(');
-  assert.ok(xrFrameStart > 0, 'onXRFrame exists');
-  const xrFrame = main.slice(xrFrameStart, main.indexOf('async function enterXR()', xrFrameStart));
-  assert.ok(xrFrame.includes('if (app.loading) {'), 'XR loading branch');
-  assert.ok(xrFrame.indexOf('if (app.loading) {') < xrFrame.indexOf('renderer.renderView({'), 'rendering happens after the loading branch (ring drawn while loading)');
-  assert.ok(xrFrame.includes('for (const view of views) {'), 'rendered for every eye view → the ring stays in front of the player in stereo');
-
-  // ---- the XR DOM overlay no longer carries a loading card ----
-  const html = read('index.html');
-  const xrStart = html.indexOf('id="xr-overlay"');
-  const xrEnd = html.indexOf('<!-- Desktop preview HUD -->', xrStart);
-  assert.ok(xrStart >= 0 && xrEnd > xrStart);
-  const xrOverlay = html.slice(xrStart, xrEnd);
-  assert.ok(!xrOverlay.includes('loading'), 'no DOM loading overlay inside #xr-overlay (the GL HUD ring replaces it)');
-  assert.ok(!html.includes('id="xr-loading"'), 'xr-loading element removed');
-  const shaderCheck = read('tests/shader-check.html');
-  assert.ok(shaderCheck.includes('LOADING_VS') && shaderCheck.includes('LOADING_FS') && shaderCheck.includes("check('loading-ring'"), 'shader-check compiles loading-ring');
-});
-
-test('desktop preview keeps its fixed circular DOM loading overlay (ring + percentage) driven by the same progress', () => {
+test('loading assets bar/ring overlay is deleted (DOM + WebGL), while the asset gate still holds gameplay', () => {
   const html = read('index.html');
   const css = read('style.css');
   const main = read('src/main.js');
-  const deskStart = html.indexOf('id="desktop-hud"');
-  const deskLoading = html.indexOf('id="desk-loading"');
-  assert.ok(deskStart >= 0 && deskLoading > deskStart, 'desk-loading lives inside the desktop HUD');
-  const chunk = html.slice(deskLoading, deskLoading + 800);
-  assert.ok(chunk.includes('class="loading-overlay hidden"') && chunk.includes('class="loading-ring"') && /<svg[^>]*viewBox="0 0 120 120"/.test(chunk));
-  assert.ok(chunk.includes('class="loading-track"') && chunk.includes('class="loading-fill"') && chunk.includes('class="loading-num"') && chunk.includes('Loading assets'));
-  assert.ok(css.includes('.loading-overlay') && css.includes('#desk-loading') && css.includes('.loading-ring svg') && css.includes('.loading-num'));
-  // paintLoading updates the desktop overlay ring + number; XR is handled by the GL HUD
-  assert.ok(main.includes('const el = ui.deskLoading;') && main.includes("fill.style.strokeDashoffset = offset.toFixed(2);") && main.includes('num.textContent = String(Math.round(clamped));'));
-  assert.ok(!main.includes('ui.xrLoading'), 'no XR DOM loading element referenced in main.js');
-  assert.ok(main.includes('function showLoadingOverlay(mode, visible) {') && main.includes("ui.deskLoading.classList.toggle('hidden', !(visible && mode === 'desktop'));"), 'overlay shown for desktop mode only');
-  assert.ok(main.includes("beginLoading('desktop');") && main.includes("endLoading('desktop');"), 'desktop launch gated by the loading overlay');
-  // desktop renderView call also passes the viewport width (keeps the shared signature complete)
-  const deskCall = main.indexOf('renderer.renderView({', main.indexOf('function desktopFrame('));
-  assert.ok(deskCall > 0);
-  const deskBlock = main.slice(deskCall, main.indexOf('},', deskCall));
-  assert.ok(deskBlock.includes('viewportW: canvas.width,'), 'desktop passes viewportW');
-  assert.ok(!deskBlock.includes('loading:'), 'desktop keeps its DOM overlay (no duplicate GL ring)');
+  const scene = read('src/scene.js');
+  const shaders = read('src/shaders.js');
+
+  // DOM overlay ("Loading assets..." circular bar) removed from index.html
+  for (const gone of ['desk-loading', 'loading-overlay', 'loading-card', 'loading-ring', 'loading-track', 'loading-fill', 'loading-pct', 'loading-num', 'loading-sign', 'loading-label', 'Loading assets', 'xr-loading']) {
+    assert.ok(!html.includes(gone), 'index.html no longer contains ' + gone);
+  }
+  // CSS styles for the overlay removed
+  for (const gone of ['.loading-overlay', '#desk-loading', '.loading-card', '.loading-ring', '.loading-track', '.loading-fill', '.loading-pct', '.loading-num', '.loading-sign', '.loading-label']) {
+    assert.ok(!css.includes(gone), 'style.css no longer contains ' + gone);
+  }
+  // main.js overlay painter/visibility/progress code removed
+  for (const gone of ['deskLoading', 'paintLoading', 'showLoadingOverlay', 'updateLoadingOverlay', 'loadingShownPct', 'loadingSince', 'LOADING_MIN_MS', 'LOADING_RING_CIRCUMFERENCE']) {
+    assert.ok(!main.includes(gone), 'main.js no longer contains ' + gone);
+  }
+  // WebGL camera-locked loading HUD ring removed
+  assert.ok(!shaders.includes('LOADING_VS') && !shaders.includes('LOADING_FS') && !shaders.includes('loading HUD ring'), 'loading-ring shaders removed');
+  for (const gone of ['LOADING_VS', 'LOADING_FS', 'loadingProg', 'camera-locked loading HUD']) {
+    assert.ok(!scene.includes(gone), 'scene.js no longer contains ' + gone);
+  }
+  assert.ok(!main.includes('loading: app.loading'), 'main.js no longer passes loading progress to renderView');
+  // The asset gate itself still holds desktop and XR gameplay until assets.finished
+  assert.ok(main.includes('function beginLoading() {') && main.includes('app.loading = true;') && main.includes('function endLoading() {') && main.includes('app.loading = false;'), 'beginLoading/endLoading gate kept without any UI');
+  const xrFrame = main.slice(main.indexOf('function onXRFrame('), main.indexOf('async function enterXR()'));
+  assert.ok(xrFrame.includes('if (app.loading) {') && xrFrame.includes('if (assets.finished) {') && xrFrame.includes('endLoading();'), 'XR gameplay starts once assets.finished');
+  const deskFrame = main.slice(main.indexOf('function desktopFrame('));
+  assert.ok(deskFrame.includes('if (app.loading) {') && deskFrame.includes('if (assets.finished) {') && deskFrame.includes('endLoading();'), 'desktop gameplay starts once assets.finished');
 });
 
 console.log(`\n${passed} HUD tests passed.`);
