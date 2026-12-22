@@ -12,9 +12,10 @@ import {
 } from '../src/ext_plants.js';
 import {
   buildBowlingBallMesh, buildCoconutMesh, buildCoconutHalfMesh, buildBeachBallMesh,
-  buildGumballMesh, buildPumpkinMesh, buildAsteroidMesh, buildVolcanoMesh, VOLCANO_DIMS,
+  buildGumballMesh, buildPumpkinMesh, buildAsteroidMesh, buildVolcanoMesh, VOLCANO_DIMS, buildSlotMachineMesh, SLOT_MACHINE_DIMS,
   EXT_OBJECT_KIND, EXT_OBJECT_MESH, extObjectMatrix, BOWLING_HOLES,
 } from '../src/ext_objects.js';
+import { SLOT_MACHINE, SLOT_SYMBOLS, slotReelAngles, slotReelAngle, slotShows777, slotLeverAmount, slotMachineScale } from '../src/slot_machine.js';
 import {
   buildGooseMesh, buildCatMesh, buildKaijuMesh, buildEelMesh, buildLuckyCatMesh,
   buildFrogMesh, buildCoralFishMesh, buildSamuraiMesh,
@@ -62,13 +63,14 @@ test('new GLSL ES 3.00 shaders cover sprite billboards, makeover looks and scree
   // 3D thrown/bouncing objects program: per-vertex material id, camera + object
   // uniforms, six procedural materials selected by uKind.
   assert.ok(EXTOBJ_VS.includes('layout(location = 0) in vec3 aPosition') && EXTOBJ_VS.includes('layout(location = 1) in vec3 aNormal') && EXTOBJ_VS.includes('layout(location = 2) in float aPart'), 'EXTOBJ vertex attributes');
-  for (const token of ['uniform mat4 uModel', 'uniform mat4 uViewProj', 'vWorldNormal', 'vObjPos', 'vObjNormal', 'vPart']) {
+  for (const token of ['uniform mat4 uModel', 'uniform mat4 uViewProj', 'uniform vec3 uReelSpin;', 'uniform float uLever;', 'Slot machine reel drums spin around their local X axis', 'Slot machine side lever arm + knob swing forward around the pivot', 'vWorldNormal', 'vObjPos', 'vObjNormal', 'vPart']) {
     assert.ok(EXTOBJ_VS.includes(token), 'object vertex shader uses ' + token);
   }
   for (const token of ['uniform vec3 uCamPos', 'uniform float uTime', 'uniform float uKind', 'uniform float uSeed', 'uniform vec3 uColor', 'uniform float uAlpha',
     'if (kind == 0)', 'kind == 1', 'kind == 2', 'kind == 3', 'kind == 4', 'kind == 5', 'kind == 6',
     'BOWLING BALL', 'galaxy marble swirl', 'COCONUT', 'coir', 'BEACH BALL', 'GUMBALL', 'PUMPKIN', 'ASTEROID', 'impact craters',
     'VOLCANO: open-topped rock cone', 'glowing lava rivulets', 'lava pool at the bottom of the open crater', 'churning molten crust',
+    'SLOT MACHINE: red lacquer cabinet, gold trim, 3 reel drums', 'float sdSeg2(vec2 p, vec2 a, vec2 b)', 'float sdBox2(vec2 p, vec2 b)', 'lucky red 7 (top bar + diagonal stroke)', 'BAR plaque', 'pair of cherries', 'golden bell + clapper', 'cyan diamond gem', 'lemon with green leaf', 'marquee bulbs: warm glowing chase lights', 'glowing 777 marquee sign face', 'red lacquer cabinet body with grain',
     'float noise3(vec3 p)', 'float fbm3(vec3 p)', 'float hash31(vec3 p)', 'outColor = vec4(clamp(col, 0.0, 1.0), clamp(uAlpha, 0.0, 1.0));']) {
     assert.ok(EXTOBJ_FS.includes(token), 'object shader has ' + token);
   }
@@ -158,11 +160,13 @@ test('shader-check page compiles the three new programs; scene/main wire the ext
   assert.ok(!read('src/extended_world.js').includes('fx(g, tr.x, tr.y + h * 0.42, tr.z'), 'no billboard-sprite tree trunk remains in extended_world.js');
   // 3D thrown/bouncing objects: EXTOBJ program + seven uploaded meshes + draw loop
   assert.ok(extRenderSrc.includes("R.objProg = createProgram(gl, EXTOBJ_VS, EXTOBJ_FS, 'ext-obj');"), 'renderer creates the EXTOBJ program');
-  for (const call of ['bowling: uploadObjectMesh(gl, buildBowlingBallMesh())', 'coconut: uploadObjectMesh(gl, buildCoconutMesh())', 'coconutHalf: uploadObjectMesh(gl, buildCoconutHalfMesh())', 'beachball: uploadObjectMesh(gl, buildBeachBallMesh())', 'gumball: uploadObjectMesh(gl, buildGumballMesh())', 'pumpkin: uploadObjectMesh(gl, buildPumpkinMesh())', 'asteroid: uploadObjectMesh(gl, buildAsteroidMesh())', 'volcano: uploadObjectMesh(gl, buildVolcanoMesh())']) {
+  for (const call of ['bowling: uploadObjectMesh(gl, buildBowlingBallMesh())', 'coconut: uploadObjectMesh(gl, buildCoconutMesh())', 'coconutHalf: uploadObjectMesh(gl, buildCoconutHalfMesh())', 'beachball: uploadObjectMesh(gl, buildBeachBallMesh())', 'gumball: uploadObjectMesh(gl, buildGumballMesh())', 'pumpkin: uploadObjectMesh(gl, buildPumpkinMesh())', 'asteroid: uploadObjectMesh(gl, buildAsteroidMesh())', 'volcano: uploadObjectMesh(gl, buildVolcanoMesh())', 'slotmachine: uploadObjectMesh(gl, buildSlotMachineMesh())']) {
     assert.ok(extRenderSrc.includes(call), 'renderer uploads 3D object ' + call);
   }
   assert.ok(extRenderSrc.includes('drawObject(EXT_OBJECT_MESH[p.behavior]') && extRenderSrc.includes("drawObject('gumball', 4"), 'renderer draws 3D projectile objects and gumball shower pieces');
   assert.ok(extRenderSrc.includes("drawObject('volcano', 7") && extRenderSrc.includes('if (!has3D && ext.volcano) has3D = true;'), 'renderer draws the volcano as a 3D EXTOBJ cone');
+  assert.ok(extRenderSrc.includes('if (!has3D && ext.slotMachine) has3D = true;') && extRenderSrc.includes("drawObject('slotmachine', 8") && extRenderSrc.includes('slotReelAngles(sm.age), slotLeverAmount(sm.age)'), 'renderer draws the slot machine as a 3D EXTOBJ prop with spinning reels + lever');
+  assert.ok(extRenderSrc.includes("if (reelSpin) gl.uniform3f(op.u('uReelSpin')") && extRenderSrc.includes("gl.uniform1f(op.u('uLever'), lever || 0);"), 'renderer uploads uReelSpin / uLever pose uniforms');
   assert.ok(!read('src/extended_world.js').includes('fx(g, v.x, v.y + 0.28 * grow, v.z, 0.62 * grow, [0.34, 0.24, 0.2]') && !read('src/extended_world.js').includes('fx(g, v.x, v.y + 0.15 * grow, v.z, 0.78 * grow'), 'no billboard-sprite volcano cone remains in extended_world.js');
   const updSrc = read('src/extended_update.js');
   for (const b of ["'bowling'", "'coconut'", "'coconutHalf'", "'beachball'", "'gumball'", "'pumpkin'", "'asteroid'", "'asteroidShard'", "'eel'"]) {
@@ -372,8 +376,9 @@ test('3D objects: Bowling Ball, Coconut + halves, Beach Ball, Gumball, Pumpkin a
     pumpkin: buildPumpkinMesh(),
     asteroid: buildAsteroidMesh(),
     volcano: buildVolcanoMesh(),
+    slotmachine: buildSlotMachineMesh(),
   };
-  const minCount = { bowling: 3000, coconut: 2500, coconutHalf: 2500, beachball: 1500, gumball: 500, pumpkin: 3000, asteroid: 1500, volcano: 3000 };
+  const minCount = { bowling: 3000, coconut: 2500, coconutHalf: 2500, beachball: 1500, gumball: 500, pumpkin: 3000, asteroid: 1500, volcano: 3000, slotmachine: 3000 };
   for (const [name, m] of Object.entries(meshes)) {
     assert.ok(m.positions instanceof Float32Array && m.normals instanceof Float32Array && m.parts instanceof Float32Array, name + ': Float32 attributes');
     assert.ok(Number.isInteger(m.count) && m.count >= minCount[name] && m.count % 3 === 0, `${name}: real 3D mesh (${m.count} vertices)`);
@@ -387,7 +392,7 @@ test('3D objects: Bowling Ball, Coconut + halves, Beach Ball, Gumball, Pumpkin a
       if (![x, y, z, nx, ny, nz].every(Number.isFinite)) bad++;
       const nl = Math.hypot(nx, ny, nz);
       if (nl < 0.9 || nl > 1.1) badNormal++;
-      if (!(m.parts[i] >= 0 && m.parts[i] <= 3 && Number.isFinite(m.parts[i]))) badPart++;
+      if (!(m.parts[i] >= 0 && m.parts[i] <= 9 && Number.isFinite(m.parts[i]))) badPart++;
       const rr = Math.hypot(x, y, z);
       if (rr > maxR) maxR = rr;
       if (rr < minR) minR = rr;
@@ -452,6 +457,39 @@ test('3D objects: Bowling Ball, Coconut + halves, Beach Ball, Gumball, Pumpkin a
       }
       assert.equal(badOuter, 0, 'outer cone normals face outward (+up)');
       assert.equal(badInner, 0, 'inner crater wall normals face into the open cavity');
+    } else if (name === 'slotmachine') {
+      assert.ok(maxY > 1.4 && maxY < 1.6, 'slot machine cabinet + marquee height (' + maxY.toFixed(2) + ')');
+      assert.ok(minY > -0.03 && minY < 0.08, 'slot machine stands on the floor (minY ' + minY.toFixed(2) + ')');
+      assert.ok(maxX > 0.58 && maxX < 0.68, 'lever knob sticks out past the right cabinet side (' + maxX.toFixed(2) + ')');
+      assert.ok(minX < -0.48 && minX > -0.55, 'cabinet left side (' + minX.toFixed(2) + ')');
+      const parts = new Set(m.parts);
+      for (const p of [0, 1, 2, 3, 4, 5, 6, 7, 8, 9]) assert.ok(parts.has(p), 'slot machine part ' + p + ' present');
+      // Three separate cylindrical reel drums, each centred on its own X axis
+      // (x = -0.21 / 0 / +0.21, y = 0.66, z = 0.12, radius ~0.155).
+      for (let reel = 0; reel < 3; reel++) {
+        const cx = SLOT_MACHINE_DIMS.reelX[reel];
+        let n = 0, minRx = Infinity, maxRx = -Infinity, minRy = Infinity, maxRy = -Infinity, minZ = Infinity, maxZ = -Infinity;
+        for (let i = 0; i < m.count; i++) {
+          if (m.parts[i] !== 1 + reel) continue;
+          const x = m.positions[i * 3], y = m.positions[i * 3 + 1], z = m.positions[i * 3 + 2];
+          if (Math.abs(x - cx) > SLOT_MACHINE_DIMS.reelHalfWidth + 0.002) continue;
+          const ry = y - SLOT_MACHINE_DIMS.reelY, rz = z - SLOT_MACHINE_DIMS.reelZ;
+          if (Math.hypot(ry, rz) > SLOT_MACHINE_DIMS.reelRadius + 0.002) continue;
+          n++;
+          minRx = Math.min(minRx, x); maxRx = Math.max(maxRx, x);
+          minRy = Math.min(minRy, y); maxRy = Math.max(maxRy, y);
+          minZ = Math.min(minZ, z); maxZ = Math.max(maxZ, z);
+        }
+        assert.ok(n > 50, `reel ${reel}: cylinder drum vertices around its X axis (${n})`);
+        assert.ok(maxRy - minRy > 0.28 && maxRx - minRx > 0.16, `reel ${reel}: full drum cylinder (height ${(maxRy - minRy).toFixed(2)}, width ${(maxRx - minRx).toFixed(3)})`);
+        assert.ok(minZ > -0.06 && maxZ > 0.25, `reel ${reel}: drum centred inside the cabinet and bulging to the window front (z ${minZ.toFixed(2)}..${maxZ.toFixed(2)})`);
+      }
+      // Lever arm + red knob are on the right side of the cabinet.
+      let armMinX = Infinity, armMaxY = -Infinity;
+      for (let i = 0; i < m.count; i++) {
+        if (m.parts[i] === 4 || m.parts[i] === 8) { armMinX = Math.min(armMinX, m.positions[i * 3]); armMaxY = Math.max(armMaxY, m.positions[i * 3 + 1]); }
+      }
+      assert.ok(armMinX > 0.45 && armMaxY > 1.28, `side lever + knob on the right (xMin ${armMinX.toFixed(2)}, top ${armMaxY.toFixed(2)})`);
     }
   }
   // Behavior -> kind / mesh mapping for all converted projectiles.
@@ -470,6 +508,42 @@ test('3D objects: Bowling Ball, Coconut + halves, Beach Ball, Gumball, Pumpkin a
   }
   const c0 = [m[0], m[1], m[2]], c1 = [m[4], m[5], m[6]];
   assert.ok(Math.abs(c0[0] * c1[0] + c0[1] * c1[1] + c0[2] * c1[2]) < 1e-5, 'object matrix rotation is orthonormal');
+});
+
+// ------------------------------------------------ Slot Machine spin logic ---
+test('Slot Machine pose helpers: lever pull, sequential reel spin, 777 at landing and jackpot timing', () => {
+  assert.equal(SLOT_SYMBOLS[0], '7', 'symbol 0 on each reel is the red 7');
+  assert.equal(SLOT_SYMBOLS.length, 6, 'six symbols per reel drum');
+  assert.deepEqual(slotReelAngles(0), [0, 0, 0], 'reels rest showing 7 before the spin starts');
+  assert.equal(slotShows777(0), false, 'no 777 before the reels spin');
+  assert.equal(slotShows777(SLOT_MACHINE.payoutTime - 0.01), false, 'no 777 just before the third reel stops');
+  // Reels spin fast then stop left -> centre -> right, each landing exactly on a whole-turn 7.
+  const mid = (SLOT_MACHINE.spinStart + SLOT_MACHINE.reelStop[0]) / 2;
+  assert.ok(slotReelAngle(0, mid) > 1, 'reel is spinning mid-spin');
+  assert.ok(slotReelAngle(0, mid) < SLOT_MACHINE.reelTurns[0] * Math.PI * 2, 'still decelerating to the stop');
+  for (let i = 0; i < 3; i++) {
+    const stop = SLOT_MACHINE.reelStop[i];
+    const rest = SLOT_MACHINE.reelTurns[i] * Math.PI * 2;
+    const aStop = slotReelAngle(i, stop);
+    assert.ok(Math.abs(aStop - rest) < 1e-9, 'reel ' + i + ' lands exactly on its 7 rest angle at its stop time');
+    if (i > 0) assert.ok(slotReelAngle(i, SLOT_MACHINE.reelStop[i - 1]) < rest - 0.1, 'reel ' + i + ' is still spinning when the previous reel stops');
+    // settle wobble stays tiny and rings back to the 7 rest position
+    assert.ok(Math.abs(slotReelAngle(i, stop + 0.06) - rest) < 0.11, 'reel ' + i + ' settle wobble is small');
+    assert.ok(Math.abs(slotReelAngle(i, stop + 1.5) - rest) < 1e-4, 'reel ' + i + ' comes to rest on 7');
+  }
+  assert.ok(slotShows777(SLOT_MACHINE.payoutTime), 'shows 7-7-7 at the jackpot payout time');
+  assert.ok(slotShows777(SLOT_MACHINE.payoutTime + 0.05), 'still shows 7-7-7 during the settle wobble');
+  // Lever: upright, pulled down before the spin, released after the reels start.
+  assert.equal(slotLeverAmount(0), 0, 'lever starts upright');
+  assert.equal(slotLeverAmount(SLOT_MACHINE.leverPullStart), 0);
+  assert.equal(slotLeverAmount(SLOT_MACHINE.leverPullEnd), 1, 'lever fully pulled before the reels spin');
+  assert.equal(slotLeverAmount(SLOT_MACHINE.spinStart), 1, 'lever held down while the reels start');
+  assert.equal(slotLeverAmount(SLOT_MACHINE.leverReturnEnd), 0, 'lever springs back up');
+  // Scale: grows in, full size during the spin/payout, shrinks out at the end.
+  assert.ok(slotMachineScale(0) < 0.01, 'starts collapsed');
+  assert.ok(Math.abs(slotMachineScale(SLOT_MACHINE.growIn) - 1) < 1e-6, 'full size after grow-in');
+  assert.ok(Math.abs(slotMachineScale(SLOT_MACHINE.payoutTime) - 1) < 0.05, 'full size at the jackpot');
+  assert.ok(slotMachineScale(SLOT_MACHINE.duration) < 0.6, 'shrinks away at the end of its life');
 });
 
 // ------------------------------------------------------------ geometry -----

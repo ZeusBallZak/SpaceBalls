@@ -393,6 +393,174 @@ export function buildVolcanoMesh() {
   return b.finish();
 }
 
+// ------------------------------------------------------------- slot machine --
+// Traditional 3D slot machine (EXTOBJ kind 8): red lacquer cabinet, three
+// cylindrical spinning reels with painted symbols (7 / BAR / cherry / bell /
+// diamond / lemon), gold window frame + dividers, marquee with 777 sign face
+// and blinking bulbs, coin tray, and a chrome side lever with red knob.
+// Base sits on y = 0, front faces +Z, height ~1.46, width ~1.0.
+// Part ids: 0 cabinet, 1-3 reels, 4 lever arm, 5 gold trim, 6 marquee bulbs,
+// 7 dark interior/tray/slot, 8 lever knob, 9 glowing 777 sign face.
+// EXTOBJ_VS spins parts 1-3 around their X-axis drum centres and swings parts
+// 4 + 8 around the side lever pivot; EXTOBJ_FS paints all materials/symbols.
+export const SLOT_MACHINE_DIMS = {
+  height: 1.46, halfWidth: 0.5, baseY: 0.0,
+  reelRadius: 0.155, reelHalfWidth: 0.092,
+  reelX: [-0.21, 0, 0.21], reelY: 0.66, reelZ: 0.12,
+  leverPivot: [0.53, 0.86, 0.0],
+};
+
+function addBox(b, x0, x1, y0, y1, z0, z1, part) {
+  const quad = (p0, p1, p2, p3, n) => {
+    b.push(p0, n, part); b.push(p1, n, part); b.push(p2, n, part);
+    b.push(p0, n, part); b.push(p2, n, part); b.push(p3, n, part);
+  };
+  quad([x0, y0, z1], [x1, y0, z1], [x1, y1, z1], [x0, y1, z1], [0, 0, 1]);   // front +Z
+  quad([x1, y0, z0], [x0, y0, z0], [x0, y1, z0], [x1, y1, z0], [0, 0, -1]);  // back -Z
+  quad([x1, y0, z1], [x1, y0, z0], [x1, y1, z0], [x1, y1, z1], [1, 0, 0]);   // +X
+  quad([x0, y0, z0], [x0, y0, z1], [x0, y1, z1], [x0, y1, z0], [-1, 0, 0]);  // -X
+  quad([x0, y1, z1], [x1, y1, z1], [x1, y1, z0], [x0, y1, z0], [0, 1, 0]);   // +Y
+  quad([x0, y0, z0], [x1, y0, z0], [x1, y0, z1], [x0, y0, z1], [0, -1, 0]);  // -Y
+}
+
+function addCylinderX(b, cx, cy, cz, r, halfW, segs, part, capPart = part) {
+  for (let i = 0; i < segs; i++) {
+    const a0 = (i / segs) * TAU, a1 = ((i + 1) / segs) * TAU;
+    const y0 = Math.cos(a0) * r, z0 = Math.sin(a0) * r;
+    const y1 = Math.cos(a1) * r, z1 = Math.sin(a1) * r;
+    const n0 = [0, Math.cos(a0), Math.sin(a0)], n1 = [0, Math.cos(a1), Math.sin(a1)];
+    const p0 = [cx - halfW, cy + y0, cz + z0], p1 = [cx + halfW, cy + y0, cz + z0];
+    const p2 = [cx + halfW, cy + y1, cz + z1], p3 = [cx - halfW, cy + y1, cz + z1];
+    b.push(p0, n0, part); b.push(p1, n0, part); b.push(p2, n1, part);
+    b.push(p0, n0, part); b.push(p2, n1, part); b.push(p3, n1, part);
+  }
+  for (const side of [-1, 1]) {
+    const x = cx + side * halfW, n = [side, 0, 0];
+    for (let i = 0; i < segs; i++) {
+      const a0 = (i / segs) * TAU, a1 = ((i + 1) / segs) * TAU;
+      const c = [x, cy, cz];
+      const p0 = [x, cy + Math.cos(a0) * r, cz + Math.sin(a0) * r];
+      const p1 = [x, cy + Math.cos(a1) * r, cz + Math.sin(a1) * r];
+      b.push(c, n, capPart); b.push(p0, n, capPart); b.push(p1, n, capPart);
+    }
+  }
+}
+
+function addCylinderY(b, cx, y0, y1, cz, r, segs, part, capPart = part) {
+  for (let i = 0; i < segs; i++) {
+    const a0 = (i / segs) * TAU, a1 = ((i + 1) / segs) * TAU;
+    const x0 = Math.cos(a0) * r, z0 = Math.sin(a0) * r;
+    const x1 = Math.cos(a1) * r, z1 = Math.sin(a1) * r;
+    const n0 = [Math.cos(a0), 0, Math.sin(a0)], n1 = [Math.cos(a1), 0, Math.sin(a1)];
+    const p0 = [cx + x0, y0, cz + z0], p1 = [cx + x1, y0, cz + z1];
+    const p2 = [cx + x1, y1, cz + z1], p3 = [cx + x0, y1, cz + z0];
+    b.push(p0, n0, part); b.push(p1, n0, part); b.push(p2, n1, part);
+    b.push(p0, n0, part); b.push(p2, n1, part); b.push(p3, n1, part);
+  }
+  for (const side of [0, 1]) {
+    const ny = side === 0 ? -1 : 1, y = side === 0 ? y0 : y1, n = [0, ny, 0];
+    for (let i = 0; i < segs; i++) {
+      const a0 = (i / segs) * TAU, a1 = ((i + 1) / segs) * TAU;
+      const c = [cx, y, cz];
+      const p0 = [cx + Math.cos(a0) * r, y, cz + Math.sin(a0) * r];
+      const p1 = [cx + Math.cos(a1) * r, y, cz + Math.sin(a1) * r];
+      b.push(c, n, capPart); b.push(p0, n, capPart); b.push(p1, n, capPart);
+    }
+  }
+}
+
+function addSphereAt(b, cx, cy, cz, r, segs, rings, part) {
+  const P = [], N = [];
+  for (let j = 0; j <= rings; j++) {
+    const ph = (j / rings) * Math.PI, sp = Math.sin(ph), cp = Math.cos(ph);
+    const rowP = [], rowN = [];
+    for (let i = 0; i <= segs; i++) {
+      const th = (i / segs) * TAU;
+      const nx = Math.cos(th) * sp, ny = cp, nz = Math.sin(th) * sp;
+      rowP.push([cx + nx * r, cy + ny * r, cz + nz * r]);
+      rowN.push([nx, ny, nz]);
+    }
+    P.push(rowP); N.push(rowN);
+  }
+  for (let j = 0; j < rings; j++) {
+    for (let i = 0; i < segs; i++) {
+      const a = [P[j][i], N[j][i]], bq = [P[j][i + 1], N[j][i + 1]];
+      const c = [P[j + 1][i], N[j + 1][i]], d = [P[j + 1][i + 1], N[j + 1][i + 1]];
+      if (j === 0) { b.push(a[0], a[1], part); b.push(c[0], c[1], part); b.push(d[0], d[1], part); }
+      else if (j === rings - 1) { b.push(a[0], a[1], part); b.push(c[0], c[1], part); b.push(bq[0], bq[1], part); }
+      else {
+        b.push(a[0], a[1], part); b.push(c[0], c[1], part); b.push(bq[0], bq[1], part);
+        b.push(bq[0], bq[1], part); b.push(c[0], c[1], part); b.push(d[0], d[1], part);
+      }
+    }
+  }
+}
+
+export function buildSlotMachineMesh() {
+  const b = makeBuilder();
+  const { reelRadius: R, reelHalfWidth: HW, reelX: RX, reelY: RY, reelZ: RZ, leverPivot: PIV } = SLOT_MACHINE_DIMS;
+  // Feet / plinth (dark metal)
+  addBox(b, -0.44, -0.34, 0.0, 0.06, -0.22, 0.20, 7);
+  addBox(b, 0.34, 0.44, 0.0, 0.06, -0.22, 0.20, 7);
+  // Lower red cabinet
+  addBox(b, -0.47, 0.47, 0.06, 0.46, -0.27, 0.25, 0);
+  // Side pillars flanking the reel window
+  addBox(b, -0.47, -0.35, 0.46, 1.0, -0.27, 0.25, 0);
+  addBox(b, 0.35, 0.47, 0.46, 1.0, -0.27, 0.25, 0);
+  // Fascia above / below the reels
+  addBox(b, -0.35, 0.35, 0.80, 1.0, 0.14, 0.25, 0);
+  addBox(b, -0.35, 0.35, 0.46, 0.52, 0.14, 0.25, 0);
+  // Dark interior back / floor / ceiling behind the reels
+  addBox(b, -0.35, 0.35, 0.46, 1.0, -0.27, -0.04, 7);
+  addBox(b, -0.35, 0.35, 0.52, 0.54, -0.04, 0.16, 7);
+  addBox(b, -0.35, 0.35, 0.78, 0.80, -0.04, 0.16, 7);
+  // Three spinning reel drums (parts 1-3)
+  for (let i = 0; i < 3; i++) addCylinderX(b, RX[i], RY, RZ, R, HW, 36, 1 + i, 7);
+  // Gold window frame + reel dividers
+  addBox(b, -0.118, -0.104, 0.50, 0.82, 0.22, 0.30, 5);
+  addBox(b, 0.104, 0.118, 0.50, 0.82, 0.22, 0.30, 5);
+  addBox(b, -0.35, 0.35, 0.795, 0.835, 0.24, 0.30, 5);
+  addBox(b, -0.35, 0.35, 0.485, 0.525, 0.24, 0.30, 5);
+  addBox(b, -0.35, -0.325, 0.52, 0.80, 0.24, 0.30, 5);
+  addBox(b, 0.325, 0.35, 0.52, 0.80, 0.24, 0.30, 5);
+  // Upper cabinet + marquee housing + gold crown
+  addBox(b, -0.47, 0.47, 1.0, 1.16, -0.27, 0.25, 0);
+  addBox(b, -0.5, 0.5, 1.16, 1.42, -0.29, 0.27, 0);
+  addBox(b, -0.5, 0.5, 1.42, 1.46, -0.30, 0.28, 5);
+  // Gold marquee frame around the 777 sign
+  addBox(b, -0.44, 0.44, 1.19, 1.22, 0.27, 0.295, 5);
+  addBox(b, -0.44, 0.44, 1.36, 1.39, 0.27, 0.295, 5);
+  addBox(b, -0.44, -0.41, 1.22, 1.36, 0.27, 0.295, 5);
+  addBox(b, 0.41, 0.44, 1.22, 1.36, 0.27, 0.295, 5);
+  // Glowing 777 sign face
+  addBox(b, -0.41, 0.41, 1.22, 1.36, 0.262, 0.282, 9);
+  // Warm marquee bulbs around the frame
+  for (let i = 0; i < 5; i++) {
+    const x = -0.4 + i * 0.2;
+    addSphereAt(b, x, 1.405, 0.288, 0.026, 6, 4, 6);
+    addSphereAt(b, x, 1.175, 0.288, 0.026, 6, 4, 6);
+  }
+  for (const y of [1.24, 1.31, 1.38]) {
+    addSphereAt(b, -0.47, y, 0.28, 0.024, 6, 4, 6);
+    addSphereAt(b, 0.47, y, 0.28, 0.024, 6, 4, 6);
+  }
+  // Coin tray with gold lip, coin slot plate + dark slot
+  addBox(b, -0.30, 0.30, 0.14, 0.22, 0.25, 0.33, 7);
+  addBox(b, -0.32, 0.32, 0.22, 0.25, 0.25, 0.345, 5);
+  addBox(b, -0.32, -0.29, 0.14, 0.22, 0.25, 0.345, 5);
+  addBox(b, 0.29, 0.32, 0.14, 0.22, 0.25, 0.345, 5);
+  addBox(b, -0.32, 0.32, 0.12, 0.14, 0.25, 0.345, 5);
+  addBox(b, -0.12, 0.12, 0.31, 0.39, 0.25, 0.275, 5);
+  addBox(b, -0.05, 0.05, 0.345, 0.36, 0.275, 0.282, 7);
+  // Side lever mounting plate + gold pivot hub
+  addBox(b, 0.47, 0.51, 0.78, 0.94, -0.08, 0.08, 5);
+  addCylinderX(b, 0.52, PIV[1], PIV[2], 0.055, 0.04, 16, 5, 5);
+  // Chrome lever arm (part 4) + glossy red knob (part 8) — animated in VS
+  addCylinderY(b, PIV[0], PIV[1], 1.33, PIV[2], 0.024, 12, 4, 4);
+  addSphereAt(b, PIV[0], 1.36, PIV[2], 0.075, 12, 8, 8);
+  return b.finish();
+}
+
 // ----------------------------------------------------------------- matrices --
 // M = T(x,y,z) * Ry(yaw) * Rx(spin) * S(radius), column-major 16 floats.
 export function writeExtObjectMatrix(out, x, y, z, radius, yaw, spin) {

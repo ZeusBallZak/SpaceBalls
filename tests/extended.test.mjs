@@ -8,6 +8,7 @@ import { createRng } from '../src/rng.js';
 import { Game, WEAPONS, POWERUP_TYPES } from '../src/game.js';
 import { EXTENDED_CONFIG, EXTENDED_KEYS, EXTENDED_DEFS } from '../src/extended_defs.js';
 import { AudioFx, VOICE_LINES } from '../src/audio.js';
+import { SLOT_MACHINE, slotReelAngles, slotShows777 } from '../src/slot_machine.js';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const DT = 1 / 60;
@@ -1508,18 +1509,44 @@ test('Comic Panel, Pause Button and Slot Machine filters/utilities work as speci
     assert.equal(h.game.timeScale, 1, 'time resumes after 5 s real time');
     assert.equal(h.game.ext.filter, null);
   }
-  // Slot machine
+  // Slot machine: 3D prop spins its reels to 7-7-7, then pays out at the landing
   {
     const h = fresh();
     const planets = [addPlanet(h.game, -1.2, 1.3, -1.2, 0.2), addPlanet(h.game, 0, 1.6, -1.6, 0.2), addPlanet(h.game, 1.2, 1.2, -1.1, 0.2)];
     for (const p of planets) p.extLook = { kind: 'pixel', seed: 1 };
+    const typesBefore = planets.map((p) => p.type);
     const res = fireAt(h.game, 'slotmachine', null);
-    assert.equal(res.rerolled, 3);
+    const sm = h.game.ext.slotMachine;
+    assert.ok(res.slotMachine && sm, 'firing spawns a 3D slot machine world prop');
+    assert.equal(sm.paid, false, 'no payout before the reels land');
+    assert.deepEqual(planets.map((p) => p.type), typesBefore, 'planets untouched while the reels spin');
+    assert.equal(h.game.powerups.length, 0, 'no crystals spawned yet');
+    // Still spinning just before the third reel lands.
+    step(h, Math.floor(SLOT_MACHINE.payoutTime * 60) - 6, DT);
+    assert.equal(sm.paid, false, 'still spinning before the third reel lands');
+    assert.equal(h.game.powerups.length, 0, 'still no jackpot crystals while spinning');
+    // Cross the landing time (2.45 s): 7-7-7 jackpot pays out once.
+    step(h, 14, DT);
+    assert.equal(sm.paid, true, 'pays out when the reels land on 7-7-7');
+    assert.equal(sm.rerolled, 3, 'all 3 planets rerolled');
+    assert.equal(sm.jackpot, 1, '7-7-7 is a jackpot');
+    assert.equal(sm.crystals, 3, 'pays 3 bonus crystals');
+    assert.equal(h.game.powerups.length, 3, '3 bonus crystals spawned');
+    assert.ok(slotShows777(sm.age), 'reels show 777 at payout');
+    const angles = slotReelAngles(sm.age);
+    for (let i = 0; i < 3; i++) {
+      const rest = SLOT_MACHINE.reelTurns[i] * Math.PI * 2;
+      assert.ok(Math.abs(angles[i] - rest) < 0.2, 'reel ' + i + ' landed on the 7 rest angle');
+    }
     for (const p of planets) {
       assert.ok(p.type >= 0 && p.type < 32, 'planet type rerolled');
       assert.equal(p.extLook, null, 'makeover cleared by the reroll');
     }
-    if (res.jackpot > 0) assert.ok(res.crystals >= 1, 'jackpot pays bonus crystals');
+    const paidCalls = h.game.powerups.length;
+    step(h, 20, DT);
+    assert.equal(h.game.powerups.length, paidCalls, 'jackpot pays once, not every frame');
+    for (let i = 0; i < 4 * 60 && h.game.ext.slotMachine; i++) step(h, 1, DT);
+    assert.equal(h.game.ext.slotMachine, null, '3D slot machine leaves after its celebration');
   }
 });
 

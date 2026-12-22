@@ -843,6 +843,8 @@ layout(location = 2) in float aPart;
 
 uniform mat4 uModel;
 uniform mat4 uViewProj;
+uniform vec3 uReelSpin; // slot machine reel angles (parts 1-3), 0 otherwise
+uniform float uLever;   // slot machine lever pull 0..1 (parts 4 + 8), 0 otherwise
 
 out vec3 vWorldPos;
 out vec3 vWorldNormal;
@@ -851,9 +853,28 @@ out vec3 vObjNormal;
 out float vPart;
 
 void main() {
-  vec4 wp = uModel * vec4(aPosition, 1.0);
+  vec3 pos = aPosition;
+  vec3 nrm = aNormal;
+  if (aPart > 0.5 && aPart < 3.5) {
+    // Slot machine reel drums spin around their local X axis.
+    float cx = aPart < 1.5 ? -0.21 : (aPart < 2.5 ? 0.0 : 0.21);
+    float ang = aPart < 1.5 ? uReelSpin.x : (aPart < 2.5 ? uReelSpin.y : uReelSpin.z);
+    float ca = cos(ang), sa = sin(ang);
+    vec3 r = aPosition - vec3(cx, 0.66, 0.12);
+    pos = vec3(cx, 0.66 + r.y * ca - r.z * sa, 0.12 + r.y * sa + r.z * ca);
+    nrm = vec3(aNormal.x, aNormal.y * ca - aNormal.z * sa, aNormal.y * sa + aNormal.z * ca);
+  } else if ((aPart > 3.5 && aPart < 4.5) || (aPart > 7.5 && aPart < 8.5)) {
+    // Slot machine side lever arm + knob swing forward around the pivot.
+    vec3 piv = vec3(0.53, 0.86, 0.0);
+    vec3 r = aPosition - piv;
+    float th = uLever * 1.55;
+    float ca = cos(th), sa = sin(th);
+    pos = piv + vec3(r.x, r.y * ca - r.z * sa, r.y * sa + r.z * ca);
+    nrm = vec3(aNormal.x, aNormal.y * ca - aNormal.z * sa, aNormal.y * sa + aNormal.z * ca);
+  }
+  vec4 wp = uModel * vec4(pos, 1.0);
   vWorldPos = wp.xyz;
-  vWorldNormal = mat3(uModel) * aNormal;
+  vWorldNormal = mat3(uModel) * nrm;
   vObjPos = aPosition;
   vObjNormal = aNormal;
   vPart = aPart;
@@ -902,6 +923,18 @@ float fbm3(vec3 p) {
   return v;
 }
 float invSS(float a, float b, float x) { return 1.0 - smoothstep(a, b, x); }
+
+const float TAU = 6.2831853;
+float sdSeg2(vec2 p, vec2 a, vec2 b) {
+  vec2 pa = p - a, ba = b - a;
+  float h = clamp(dot(pa, ba) / max(dot(ba, ba), 1e-5), 0.0, 1.0);
+  return length(pa - ba * h);
+}
+float sdBox2(vec2 p, vec2 b) {
+  vec2 d = abs(p) - b;
+  return length(max(d, 0.0)) + min(max(d.x, d.y), 0.0);
+}
+float fill2(float d, float aa) { return 1.0 - smoothstep(-aa, aa, d); }
 
 void main() {
   vec3 N = normalize(vWorldNormal);
@@ -1106,7 +1139,7 @@ void main() {
     rock *= 1.0 - crev * 0.35;
     float light = 0.34 + 0.78 * ndl;
     col = rock * light + rockHi * rim * 0.18;
-  } else {
+  } else if (kind == 7) {
     // ---------- VOLCANO: open-topped rock cone, glowing crater + lava pool ---
     vec3 q = vObjPos;
     float ang = atan(q.z, q.x);
@@ -1155,6 +1188,133 @@ void main() {
       vec3 hot = mix(vec3(1.0, 0.25, 0.02), vec3(1.0, 0.88, 0.38), clamp(wn2 * 1.25 - 0.15, 0.0, 1.0));
       vec3 lava = mix(hot, vec3(0.16, 0.055, 0.035), crust * 0.82);
       col = lava * (1.15 + 0.5 * glowPulse) + vec3(1.0, 0.6, 0.2) * 0.12 * rim;
+    }
+  } else {
+    // ---------- SLOT MACHINE: red lacquer cabinet, gold trim, 3 reel drums ---
+    // with painted symbols, glowing 777 marquee, bulbs and chrome side lever.
+    vec3 p = vObjPos;
+    float glossSpec = pow(max(dot(N, H), 0.0), 72.0);
+    vec3 gold = vec3(1.0, 0.78, 0.24);
+    if (vPart > 0.5 && vPart < 3.5) {
+      // ---- reel drum: cream symbol strip + 6 symbols around the X-axis ----
+      // Reel 7 sits at angle 0 (front +Z), so a full-turn landing shows 7.
+      float cx = vPart < 1.5 ? -0.21 : (vPart < 2.5 ? 0.0 : 0.21);
+      vec3 rel = vec3(p.x - cx, p.y - 0.66, p.z - 0.12);
+      float phi = atan(rel.y, rel.z);
+      float cellF = phi / (TAU / 6.0);
+      float idx = mod(floor(cellF + 0.5), 6.0);
+      float cyv = cellF - floor(cellF + 0.5);
+      float tx = (p.x - cx) / 0.184;
+      vec2 s2 = vec2(tx, cyv);
+      vec3 strip = vec3(0.95, 0.92, 0.84);
+      float border = smoothstep(0.43, 0.48, abs(cyv));
+      strip = mix(strip, vec3(0.78, 0.10, 0.09), border * 0.88);
+      vec3 symCol = vec3(0.0);
+      float symMask = 0.0;
+      float aaw = 0.012;
+      if (idx < 0.5) {
+        // lucky red 7 (top bar + diagonal stroke)
+        float top = sdBox2(s2 - vec2(0.0, 0.27), vec2(0.25, 0.06));
+        float diag = sdSeg2(s2, vec2(0.21, 0.27), vec2(-0.08, -0.31)) - 0.055;
+        float d = min(top, diag);
+        symMask = fill2(d, aaw);
+        symCol = mix(vec3(0.72, 0.03, 0.04), vec3(1.0, 0.20, 0.12), smoothstep(-0.07, 0.07, -d));
+      } else if (idx < 1.5) {
+        // BAR plaque
+        float d = sdBox2(s2, vec2(0.31, 0.13)) - 0.03;
+        symMask = fill2(d, aaw);
+        symCol = vec3(0.07, 0.09, 0.24);
+        float barD = min(sdBox2(s2 - vec2(-0.16, 0.0), vec2(0.036, 0.075)),
+                     min(sdBox2(s2, vec2(0.036, 0.075)),
+                         sdBox2(s2 - vec2(0.16, 0.0), vec2(0.036, 0.075))));
+        symCol = mix(symCol, vec3(0.96, 0.92, 0.80), fill2(barD, 0.01));
+      } else if (idx < 2.5) {
+        // pair of cherries with stems + leaf
+        float c1 = length(s2 - vec2(-0.11, -0.13)) - 0.14;
+        float c2 = length(s2 - vec2(0.12, -0.15)) - 0.14;
+        float d = min(c1, c2);
+        symCol = mix(vec3(0.72, 0.03, 0.08), vec3(1.0, 0.20, 0.22), smoothstep(0.02, -0.10, d));
+        symMask = fill2(d, aaw);
+        float stem = min(sdSeg2(s2, vec2(-0.10, -0.02), vec2(0.02, 0.30)),
+                         sdSeg2(s2, vec2(0.11, -0.04), vec2(0.02, 0.30))) - 0.018;
+        float leaf = length((s2 - vec2(0.10, 0.33)) * vec2(1.0, 2.2)) - 0.085;
+        float green = fill2(min(stem, leaf), 0.012);
+        symCol = mix(symCol, vec3(0.16, 0.55, 0.18), green);
+        symMask = max(symMask, green);
+      } else if (idx < 3.5) {
+        // golden bell + clapper
+        float dome = length(s2 - vec2(0.0, 0.05)) - 0.19;
+        float lip = sdBox2(s2 - vec2(0.0, -0.11), vec2(0.24, 0.06));
+        float d = min(dome, lip);
+        float clap = length(s2 - vec2(0.0, -0.29)) - 0.055;
+        symMask = fill2(min(d, clap), aaw);
+        vec3 bellGold = mix(vec3(0.72, 0.45, 0.05), vec3(1.0, 0.86, 0.32), smoothstep(0.12, -0.14, d));
+        symCol = mix(bellGold, vec3(0.35, 0.18, 0.02), fill2(clap, aaw) * (1.0 - fill2(d, aaw)));
+      } else if (idx < 4.5) {
+        // cyan diamond gem
+        float d = (abs(s2.x) / 0.27 + abs(s2.y) / 0.34 - 1.0) * 0.26;
+        symMask = fill2(d, aaw);
+        vec3 gem = mix(vec3(0.04, 0.35, 0.72), vec3(0.35, 0.90, 1.0), smoothstep(0.02, -0.20, d));
+        gem += vec3(1.0) * smoothstep(0.07, 0.0, abs(s2.x + s2.y * 0.4 + 0.06)) * 0.25;
+        symCol = gem;
+      } else {
+        // lemon with green leaf
+        float d = length((s2 - vec2(0.0, -0.03)) * vec2(1.0, 1.28)) - 0.19;
+        symMask = fill2(d, aaw);
+        symCol = mix(vec3(0.92, 0.70, 0.05), vec3(1.0, 0.93, 0.35), smoothstep(0.14, -0.16, d));
+        float leaf = length((s2 - vec2(0.15, 0.17)) * vec2(1.6, 1.0)) - 0.075;
+        float lf = fill2(leaf, 0.012);
+        symCol = mix(symCol, vec3(0.16, 0.55, 0.18), lf);
+        symMask = max(symMask, lf);
+      }
+      vec3 reelCol = mix(strip, symCol, symMask);
+      float endRing = smoothstep(0.078, 0.086, abs(p.x - cx));
+      reelCol = mix(reelCol, vec3(0.95, 0.72, 0.20), endRing);
+      col = reelCol * (0.42 + 0.78 * ndl) + vec3(1.0) * pow(max(dot(N, H), 0.0), 48.0) * 0.35 + reelCol * rim * 0.18;
+    } else if (vPart > 3.5 && vPart < 4.5) {
+      // chrome lever arm
+      vec3 chrome = vec3(0.76, 0.80, 0.86);
+      float env = 0.55 + 0.45 * clamp(reflect(-V, N).y * 0.5 + 0.5, 0.0, 1.0);
+      col = chrome * (0.34 + 0.62 * ndl) * env + vec3(1.0) * glossSpec * 0.9 + chrome * rim * 0.45;
+    } else if (vPart > 4.5 && vPart < 5.5) {
+      // polished gold trim: window frame, dividers, hub, marquee border, crown
+      vec3 env = mix(vec3(0.25, 0.16, 0.05), vec3(1.0, 0.95, 0.75), clamp(reflect(-V, N).y * 0.5 + 0.55, 0.0, 1.0));
+      col = gold * (0.38 + 0.68 * ndl) + env * (0.35 + 0.4 * rim) + vec3(1.0, 0.95, 0.8) * glossSpec * 0.85;
+    } else if (vPart > 5.5 && vPart < 6.5) {
+      // marquee bulbs: warm glowing chase lights
+      float blink = 0.55 + 0.45 * sin(uTime * 7.0 + p.x * 26.0 + p.y * 15.0 + uSeed * 3.0);
+      col = vec3(1.0, 0.84, 0.42) * (0.85 + 0.95 * blink) + vec3(1.0, 0.97, 0.85) * blink * 0.5;
+    } else if (vPart > 6.5 && vPart < 7.5) {
+      // dark recessed interior, feet, coin tray, coin slot, lever boss
+      vec3 dark = vec3(0.05, 0.045, 0.055);
+      col = dark * (0.5 + 0.6 * ndl) + vec3(0.35, 0.32, 0.30) * glossSpec * 0.4 + dark * rim * 0.2;
+    } else if (vPart > 7.5 && vPart < 8.5) {
+      // glossy red lever knob
+      vec3 red = vec3(0.82, 0.06, 0.07);
+      col = red * (0.42 + 0.72 * ndl) + vec3(1.0, 0.9, 0.85) * glossSpec * 1.1 + red * rim * 0.5;
+    } else if (vPart > 8.5) {
+      // glowing 777 marquee sign face
+      float dx = mod(p.x + 0.36, 0.24) - 0.12;
+      float dy = p.y - 1.29;
+      float top = sdBox2(vec2(dx, dy - 0.045), vec2(0.068, 0.019));
+      float diag = sdSeg2(vec2(dx, dy), vec2(0.055, 0.045), vec2(-0.028, -0.062)) - 0.016;
+      float digit = 1.0 - smoothstep(-0.004, 0.004, min(top, diag));
+      float inPanel = step(abs(p.x), 0.365) * step(1.225, p.y) * step(p.y, 1.355);
+      float pulse = 0.78 + 0.22 * sin(uTime * 6.0 + uSeed);
+      vec3 bg = mix(vec3(0.30, 0.015, 0.03), vec3(0.08, 0.01, 0.015), clamp(abs(p.x) * 2.0, 0.0, 1.0));
+      vec3 lit = vec3(1.0, 0.82, 0.30) * (1.5 + 0.8 * pulse);
+      col = mix(bg, lit, digit * inPanel) * inPanel + bg * (1.0 - inPanel) * 0.5;
+      col += vec3(1.0, 0.7, 0.25) * digit * inPanel * 0.6;
+    } else {
+      // red lacquer cabinet body with grain, gloss and gold pinstripes
+      float n = fbm3(vec3(p.x * 6.0, p.y * 9.0, p.z * 6.0 + uSeed));
+      vec3 redA = vec3(0.42, 0.025, 0.035);
+      vec3 redB = vec3(0.72, 0.08, 0.075);
+      vec3 paint = mix(redA, redB, smoothstep(0.25, 0.8, n * 0.7 + 0.3 * (0.5 + 0.5 * sin(p.y * 26.0 + n * 4.0))));
+      float front = smoothstep(0.20, 0.25, p.z);
+      float stripe = front * smoothstep(0.016, 0.008, abs(p.y - 0.46)) + front * smoothstep(0.016, 0.008, abs(p.y - 1.0));
+      col = paint * (0.34 + 0.72 * ndl) + vec3(1.0, 0.86, 0.9) * glossSpec * 0.55 + paint * rim * 0.35;
+      col = mix(col, gold * (0.55 + 0.6 * ndl), clamp(stripe, 0.0, 1.0));
     }
   }
   col = col / (1.0 + col * 0.08);

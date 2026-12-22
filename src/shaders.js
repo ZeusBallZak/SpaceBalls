@@ -4447,26 +4447,33 @@ void main() {
 
   // per-weapon object-space procedural material detail at 2x resolution
   // (double the pattern sampling frequency: vObjPos * 2.6), blurred by
-  // 2 screen pixels with a 5-tap cross kernel (center 0.36, +/-2 px axis
-  // taps 0.16 each). dFdx/dFdy of the pattern coordinate give the exact
-  // object-space footprint of one screen pixel.
-  const float CRYSTAL_BLUR_PX = 2.0;
+  // 3 screen pixels (50% softer than the old 2 px blur) with an isotropic
+  // 9-tap Gaussian kernel (3x3, spacing 3 px: center 0.25, edge 0.125,
+  // corner 0.0625) so the pattern reads smooth instead of pixelated/noisy.
+  // dFdx/dFdy of the pattern coordinate give the exact object-space footprint
+  // of one screen pixel.
+  const float CRYSTAL_BLUR_PX = 3.0;
   vec3 patPos = vObjPos * 2.6;
   vec3 patDx = dFdx(patPos) * CRYSTAL_BLUR_PX;
   vec3 patDy = dFdy(patPos) * CRYSTAL_BLUR_PX;
   Pat pat = patZero();
   if (uPattern > 0.5) {
-    patAccum(pat, triPattern(patPos, uPattern, uSeed, uTime), 0.36);
-    patAccum(pat, triPattern(patPos + patDx, uPattern, uSeed, uTime), 0.16);
-    patAccum(pat, triPattern(patPos - patDx, uPattern, uSeed, uTime), 0.16);
-    patAccum(pat, triPattern(patPos + patDy, uPattern, uSeed, uTime), 0.16);
-    patAccum(pat, triPattern(patPos - patDy, uPattern, uSeed, uTime), 0.16);
+    patAccum(pat, triPattern(patPos, uPattern, uSeed, uTime), 0.25);
+    patAccum(pat, triPattern(patPos + patDx, uPattern, uSeed, uTime), 0.125);
+    patAccum(pat, triPattern(patPos - patDx, uPattern, uSeed, uTime), 0.125);
+    patAccum(pat, triPattern(patPos + patDy, uPattern, uSeed, uTime), 0.125);
+    patAccum(pat, triPattern(patPos - patDy, uPattern, uSeed, uTime), 0.125);
+    patAccum(pat, triPattern(patPos + patDx + patDy, uPattern, uSeed, uTime), 0.0625);
+    patAccum(pat, triPattern(patPos + patDx - patDy, uPattern, uSeed, uTime), 0.0625);
+    patAccum(pat, triPattern(patPos - patDx + patDy, uPattern, uSeed, uTime), 0.0625);
+    patAccum(pat, triPattern(patPos - patDx - patDy, uPattern, uSeed, uTime), 0.0625);
   } else {
     pat = triPattern(patPos, uPattern, uSeed, uTime);
   }
 
   // Height-gradient bump normal (screen-space derivatives, no geometry cost).
-  // Bump depth is 25% of the original strength (75% less bumpy).
+  // Bump depth is 12.5% of the original strength (75% less bumpy, then 50%
+  // less bumpy again).
   vec3 dpx = dFdx(vWorldPos);
   vec3 dpy = dFdy(vWorldPos);
   float dhx = dFdx(pat.h);
@@ -4478,7 +4485,7 @@ void main() {
   vec3 N = N0;
   if (areaBound > 1e-8 && abs(det) > 1e-6 * areaBound) {
     vec3 grad = (dhx * rx + dhy * ry) / det;
-    grad = clamp(grad * (0.003 + 0.0125 * patOn), vec3(-1.3), vec3(1.3));
+    grad = clamp(grad * (0.0015 + 0.00625 * patOn), vec3(-1.3), vec3(1.3));
     N = normalize(N0 - grad);
   }
 
@@ -4516,8 +4523,8 @@ void main() {
   vec3 col = paint * (0.18 + 0.36 * ndl) * flop;
 
   // pattern height adds subtle crevice occlusion / ridge highlights (75% less
-  // height contrast than the original 0.72..1.16 range)
-  col *= mix(1.0, 0.93 + 0.11 * clamp(pat.h, 0.0, 1.0), patOn);
+  // height contrast than the original 0.72..1.16 range, then 50% less again)
+  col *= mix(1.0, 0.965 + 0.055 * clamp(pat.h, 0.0, 1.0), patOn);
 
   // metallic base reflection: soft studio light tinted by the paint colour
   float flakeMask = 0.78 + 0.38 * rnd;

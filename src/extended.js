@@ -8,6 +8,7 @@
 
 import { PLANET_TYPES, PLANET_HP, POWERUP_RADIUS, POWERUP_BOUND_RADIUS, POWERUP_LIFETIME, WEAPONS } from './game.js';
 import { projectilePatternFor, projectileSeedFor } from './projectile_textures.js';
+import { SLOT_MACHINE } from './slot_machine.js';
 
 export const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
 export const clamp01 = (v) => (v < 0 ? 0 : v > 1 ? 1 : v);
@@ -65,6 +66,7 @@ export function createExtState() {
     firefly: null,
     butterfly: null,
     volcano: null,
+    slotMachine: null,
     meteorStrike: null,
     shower: null,
     descent: null,
@@ -305,6 +307,58 @@ export function spawnExtraPowerupAt(g, x, y, z, typeOverride = null) {
   g.powerups.push(u);
   g.powerupsSpawned++;
   return u;
+}
+
+// ---------------------------------------------------- Slot Machine payout ----
+// Called once by the 3D slot machine when the third reel lands on 7 (7-7-7
+// jackpot): rerolls every planet into a random type, shuffles their positions
+// and pays 3 bonus crystals around the room.
+export function slotMachinePayout(g, sm) {
+  if (!sm || sm.paid) return sm;
+  sm.paid = true;
+  const rng = g.rng;
+  let rerolled = 0;
+  for (const p of g.planets) {
+    const t = Math.floor(rng.next() * PLANET_TYPES.length);
+    const defP = PLANET_TYPES[t];
+    p.type = t;
+    p.ringed = defP.ringed;
+    p.pattern = defP.pattern || 0;
+    p.glow = defP.glow ?? 0.15;
+    p.colors = defP.palette;
+    p.extLook = null;
+    rerolled++;
+    fx(g, p.x, p.y, p.z, p.radius * 1.7, C.gold, 0.8, SHAPE.glow);
+  }
+  const n = g.planets.length;
+  if (n > 1) {
+    const xs = g.planets.map((p) => [p.x, p.y, p.z]);
+    const perm = xs.map((_, i) => i);
+    for (let i = n - 1; i > 0; i--) {
+      const j = Math.floor(rng.next() * (i + 1));
+      const tmp = perm[i]; perm[i] = perm[j]; perm[j] = tmp;
+    }
+    for (let i = 0; i < n; i++) {
+      g.planets[i].x = xs[perm[i]][0]; g.planets[i].y = xs[perm[i]][1]; g.planets[i].z = xs[perm[i]][2];
+    }
+  }
+  // 7-7-7 on the reels = jackpot: three bonus crystals.
+  const bonus = [];
+  for (let i = 0; i < 3; i++) {
+    const u = spawnExtraPowerupAt(g, -1.2 + i * 1.2, 1.45, -1.2);
+    if (u) bonus.push(u);
+  }
+  sm.rerolled = rerolled;
+  sm.jackpot = 1;
+  sm.crystals = bonus.length;
+  // Gold jackpot burst from the machine itself.
+  const cx = sm.x, cy = sm.y + 0.92, cz = sm.z;
+  fx(g, cx, cy, cz, 0.75, C.gold, 0.95, SHAPE.star, rng.range(0, 6));
+  fx(g, cx, cy, cz, 0.5, C.white, 0.9, SHAPE.glow);
+  fx(g, cx, sm.y + 0.95, cz, 1.15, C.yellow, 0.55, SHAPE.ring, rng.range(0, 6), 1.25);
+  burst(g, [cx, cy, cz], C.gold, 28);
+  burst(g, [cx, sm.y + 0.28, cz + 0.2], C.yellow, 16);
+  return sm;
 }
 
 function applyExtMakeover(g, wtype, kind, duration, done) {
@@ -1176,46 +1230,21 @@ export function fireExtended(g, wtype, o, d, p0, def, sourceId) {
       return done({ duration: 5, scale: 0 });
     }
     case 'slotmachine': {
-      let rerolled = 0;
-      for (const p of g.planets) {
-        const t = Math.floor(rng.next() * PLANET_TYPES.length);
-        const defP = PLANET_TYPES[t];
-        p.type = t;
-        p.ringed = defP.ringed;
-        p.pattern = defP.pattern || 0;
-        p.glow = defP.glow ?? 0.15;
-        p.colors = defP.palette;
-        p.extLook = null;
-        rerolled++;
-        fx(g, p.x, p.y, p.z, p.radius * 1.7, C.gold, 0.8, SHAPE.glow);
-      }
-      const n = g.planets.length;
-      if (n > 1) {
-        const xs = g.planets.map((p) => [p.x, p.y, p.z]);
-        const perm = xs.map((_, i) => i);
-        for (let i = n - 1; i > 0; i--) {
-          const j = Math.floor(rng.next() * (i + 1));
-          const tmp = perm[i]; perm[i] = perm[j]; perm[j] = tmp;
-        }
-        for (let i = 0; i < n; i++) {
-          g.planets[i].x = xs[perm[i]][0]; g.planets[i].y = xs[perm[i]][1]; g.planets[i].z = xs[perm[i]][2];
-        }
-      }
-      const counts = new Map();
-      for (const p of g.planets) counts.set(p.type, (counts.get(p.type) || 0) + 1);
-      let jackpots = 0;
-      for (const c of counts.values()) if (c >= 3) jackpots++;
-      const bonus = [];
-      if (jackpots > 0) {
-        for (let i = 0; i < 3; i++) {
-          const u = spawnExtraPowerupAt(g, -1.2 + i * 1.2, 1.45, -1.2);
-          if (u) bonus.push(u);
-        }
-      }
-      const pos = [o[0] + d[0] * 0.6, o[1] + d[1] * 0.6, o[2] + d[2] * 0.6];
-      fx(g, pos[0], pos[1], pos[2], 0.5, C.gold, 0.9, SHAPE.star, 0.3);
-      burst(g, pos, C.gold, 24);
-      return done({ rerolled, jackpot: jackpots, crystals: bonus.length });
+      // Spawns a real 3D slot machine (EXTOBJ kind 8) on the floor in front of
+      // the player. It pulls its lever and spins three reels that stop one by
+      // one on 7-7-7 (~2.45 s); the jackpot payout (planet reroll + shuffle +
+      // 3 bonus crystals) fires when the third reel lands, in updateSlotMachine.
+      const gp = groundAhead(g, o, d, 1.15);
+      const x = clamp(gp[0], -2.4, 2.4), z = clamp(gp[2], -3.5, 2.1);
+      ext.slotMachine = {
+        x, y: floorY, z,
+        yaw: Math.atan2(o[0] - x, o[2] - z) || 0,
+        age: 0, duration: SLOT_MACHINE.duration, seed: rng.range(0, 10),
+        paid: false, stops: 0, rerolled: 0, jackpot: 0, crystals: 0, emit: 0,
+      };
+      fx(g, x, floorY + 1.0, z, 0.5, C.gold, 0.85, SHAPE.star, rng.range(0, 6));
+      burst(g, [x, floorY + 0.8, z], C.gold, 14);
+      return done({ slotMachine: true, x, z });
     }
     case 'purrcycat': {
       const gp = groundAhead(g, o, d, 1.25);

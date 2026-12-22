@@ -107,7 +107,7 @@ export const EXTENDED_CONFIG = [
   { key: 'luckycatshower', name: 'Lucky Cat Shower', ammo: 1, cooldown: 3.0, desc: '5 s of golden lucky cats raining, bouncing and piling up while waving their paws.' },
   { key: 'comicpanel', name: 'Comic Panel', ammo: 1, cooldown: 2.0, desc: '10 s cel-shaded comic filter with ink outlines, halftone dots and sound effects.' },
   { key: 'pausebutton', name: 'Pause Button', ammo: 1, cooldown: 2.0, desc: 'Freezes time for 5 s while your aim keeps moving.' },
-  { key: 'slotmachine', name: 'Slot Machine', ammo: 1, cooldown: 2.0, desc: 'Rerolls every planet into a random type, shuffles them and may jackpot bonus crystals.' },
+  { key: 'slotmachine', name: 'Slot Machine', ammo: 1, cooldown: 2.0, desc: 'Spawns a 3D slot machine that spins its reels to 7-7-7, rerolls and shuffles every planet, and pays 3 bonus crystals.' },
   { key: 'purrcycat', name: 'Purrcy the Cat', ammo: 1, cooldown: 2.0, desc: 'Spawns a fluffy tuxedo cat who chases crystals, bats them toward you and yowls at ships.' },
   { key: 'pizzaparty', name: 'Pizza Party', ammo: 3, cooldown: 0.6, desc: 'Turns every planet and ship into a pizza for 20 s and fires bouncing pizza slices.' },
   { key: 'meteorstrike', name: 'Meteor Strike', ammo: 1, cooldown: 3.0, desc: 'Calls a blazing meteor from the ceiling onto the aimed spot with a smoking crater.' },

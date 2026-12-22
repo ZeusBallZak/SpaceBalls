@@ -4422,6 +4422,7 @@ export class AudioFx {
         pickupSteal: { f0: 700, f1: 1200, dur: 0.1, type: 'triangle', peak: 0.085, noise: 0.012 },
         wormhole: { f0: 300, f1: 1400, dur: 0.35, type: 'sine', peak: 0.095, noise: 0.04 },
         meteorImpact: { f0: 120, f1: 38, dur: 0.6, type: 'sawtooth', peak: 0.22, noise: 0.2 },
+        slotWin: { f0: 660, f1: 1760, dur: 0.5, type: 'triangle', peak: 0.15, noise: 0.02 },
       };
       let p = events[key];
       if (!p) {

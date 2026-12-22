@@ -12,9 +12,10 @@ import {
 } from './ext_plants.js';
 import {
   buildBowlingBallMesh, buildCoconutMesh, buildCoconutHalfMesh, buildBeachBallMesh,
-  buildGumballMesh, buildPumpkinMesh, buildAsteroidMesh, buildVolcanoMesh,
+  buildGumballMesh, buildPumpkinMesh, buildAsteroidMesh, buildVolcanoMesh, buildSlotMachineMesh,
   EXT_OBJECT_KIND, EXT_OBJECT_MESH, writeExtObjectMatrix,
 } from './ext_objects.js';
+import { slotReelAngles, slotLeverAmount, slotMachineScale } from './slot_machine.js';
 import {
   buildGooseMesh, buildCatMesh, buildKaijuMesh, buildEelMesh, buildLuckyCatMesh,
   buildFrogMesh, buildCoralFishMesh, buildSamuraiMesh,
@@ -212,6 +213,7 @@ export function initExtRenderer(gl, sphereMesh) {
     pumpkin: uploadObjectMesh(gl, buildPumpkinMesh()),
     asteroid: uploadObjectMesh(gl, buildAsteroidMesh()),
     volcano: uploadObjectMesh(gl, buildVolcanoMesh()),
+    slotmachine: uploadObjectMesh(gl, buildSlotMachineMesh()),
   };
   // Procedural 3D animals + humanoid actors (EXTANIMAL program, same vertex
   // layout as plants): Noodles the Goose, Purrcy the Cat, Kaiju, Slippery Eel,
@@ -441,6 +443,7 @@ export function drawExtRenderer(R, params) {
     }
     if (!has3D && shower && shower.kind === 'gumball' && shower.items && shower.items.length > 0) has3D = true;
     if (!has3D && ext.volcano) has3D = true;
+    if (!has3D && ext.slotMachine) has3D = true;
     if (has3D) {
       op.use();
       gl.uniformMatrix4fv(op.u('uViewProj'), false, viewProj);
@@ -451,7 +454,7 @@ export function drawExtRenderer(R, params) {
       gl.disable(gl.CULL_FACE);
       gl.enable(gl.BLEND);
       gl.blendFuncSeparate(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA, gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
-      const drawObject = (meshKey, kind, x, y, z, radius, yaw, spin, seed, colorR, colorG, colorB, alpha) => {
+      const drawObject = (meshKey, kind, x, y, z, radius, yaw, spin, seed, colorR, colorG, colorB, alpha, reelSpin = null, lever = 0) => {
         const mesh = R.objMeshes[meshKey];
         if (!mesh || !(mesh.count > 0) || !(radius > 0.001) || !(alpha > 0.004)) return;
         writeExtObjectMatrix(OBJ_MATRIX, x, y, z, radius, yaw, spin);
@@ -460,6 +463,9 @@ export function drawExtRenderer(R, params) {
         gl.uniform1f(op.u('uSeed'), seed % 97);
         gl.uniform3f(op.u('uColor'), colorR, colorG, colorB);
         gl.uniform1f(op.u('uAlpha'), Math.min(1, alpha));
+        if (reelSpin) gl.uniform3f(op.u('uReelSpin'), reelSpin[0], reelSpin[1], reelSpin[2]);
+        else gl.uniform3f(op.u('uReelSpin'), 0, 0, 0);
+        gl.uniform1f(op.u('uLever'), lever || 0);
         gl.bindVertexArray(mesh.vao);
         gl.drawArrays(gl.TRIANGLES, 0, mesh.count);
       };
@@ -488,6 +494,17 @@ export function drawExtRenderer(R, params) {
         const alpha = clamp01((v.duration - v.age) / 0.5) * clamp01(v.age / 0.2);
         if (grow > 0.004) {
           drawObject('volcano', 7, v.x, v.y, v.z, 0.64 * grow, v.seed || 0, 0, v.seed || 0, 1, 1, 1, alpha);
+        }
+      }
+      // Slot machine world prop: traditional 3D cabinet with three reels that
+      // spin (uReelSpin) and a chrome side lever (uLever) pulled then released.
+      if (ext.slotMachine) {
+        const sm = ext.slotMachine;
+        const alpha = clamp01((sm.duration - sm.age) / 0.55) * clamp01(sm.age / 0.12);
+        const scale = slotMachineScale(sm.age);
+        if (scale > 0.02 && alpha > 0.004) {
+          drawObject('slotmachine', 8, sm.x, sm.y, sm.z, 0.72 * scale, sm.yaw || 0, 0, sm.seed || 0,
+            1, 1, 1, alpha, slotReelAngles(sm.age), slotLeverAmount(sm.age));
         }
       }
       gl.disable(gl.BLEND);

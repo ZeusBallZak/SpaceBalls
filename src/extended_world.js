@@ -9,7 +9,9 @@ import {
   SHAPE, C, TAU, ROOM_X, ROOM_Z, ROOM_MAX_Y,
   clamp, clamp01, smooth, fx, beam, burst, ringFx, explodeExt, damageTarget, pushPlanet, pushShipAway,
   targetAlive, targetRadius, spawnBall, spawnLinear, spawnExtraPowerupAt, orbitalBasis, jitterDir,
+  slotMachinePayout,
 } from './extended.js';
+import { SLOT_MACHINE } from './slot_machine.js';
 
 const PLANET_FULL_HP = 3;
 
@@ -852,6 +854,60 @@ function updateMeteorStrike(g, ext, dt, fy, time) {
   if (ca >= m.duration) ext.meteorStrike = null;
 }
 
+// ------------------------------------------------------------- slot machine --
+// 3D traditional slot machine world prop (#153). The mesh/lever/reel spin is
+// rendered by EXTOBJ kind 8 from ext.slotMachine; here we run the timing:
+// lever pull -> reels spin and stop left/centre/right on 7 -> 7-7-7 jackpot
+// payout (planet reroll + shuffle + 3 bonus crystals) -> celebration -> leave.
+function updateSlotMachine(g, ext, dt, fy, time) {
+  const sm = ext.slotMachine;
+  if (!sm) return;
+  const rng = g.rng;
+  const prevAge = sm.age;
+  sm.age += dt;
+  if (!sm.stops) sm.stops = 0;
+  for (let i = 0; i < 3; i++) {
+    const stop = SLOT_MACHINE.reelStop[i];
+    if (sm.stops <= i && prevAge < stop && sm.age >= stop) {
+      sm.stops = i + 1;
+      // each reel landing on 7 clicks with a little gold ring at the window
+      fx(g, sm.x + (i - 1) * 0.21 * 0.72, sm.y + 0.66 * 0.72, sm.z, 0.2, C.gold, 0.9, SHAPE.ring, 0, 0.95);
+      fx(g, sm.x + (i - 1) * 0.21 * 0.72, sm.y + 0.66 * 0.72, sm.z, 0.13, C.yellow, 0.65, SHAPE.glow);
+      if (g.audio && typeof g.audio.ext === 'function') g.audio.ext('clack', {});
+    }
+  }
+  if (!sm.paid && sm.age >= SLOT_MACHINE.payoutTime) {
+    slotMachinePayout(g, sm);
+    if (g.audio && typeof g.audio.ext === 'function') g.audio.ext('slotWin', {});
+  }
+  if (sm.paid) {
+    const t = sm.age - SLOT_MACHINE.payoutTime;
+    // sparkling coin confetti around the 777 marquee + tray while it celebrates
+    sm.emit = (sm.emit || 0) + dt;
+    const span = 1.55;
+    while (sm.emit > 0.06 && t < span) {
+      sm.emit -= 0.06;
+      const a = rng.range(0, TAU), sp = rng.range(0.35, 1.35);
+      fx(g, sm.x + rng.range(-0.34, 0.34), sm.y + 0.8 + rng.range(0, 0.35), sm.z + 0.2,
+        0.07 + rng.range(0, 0.035), rng.next() < 0.7 ? C.gold : C.yellow, 0.95, SHAPE.square, rng.range(-1.5, 1.5), 0.55);
+      // arc a few coins up/out from the marquee
+      if (rng.next() < 0.4) {
+        fx(g, sm.x + Math.cos(a) * 0.3, sm.y + 0.85 + sp * 0.15, sm.z + 0.25 + Math.sin(a) * 0.2, 0.06, C.gold, 0.8, SHAPE.star, rng.range(0, 6));
+      }
+    }
+    if (t < span) {
+      const k = clamp01(t / span);
+      fx(g, sm.x, sm.y + 0.95, sm.z, 1.15 + k * 0.4, C.gold, 0.3 * (1 - k), SHAPE.ring, time * 1.6, 1.1);
+      fx(g, sm.x, sm.y + 1.0, sm.z, 0.24, C.gold, 0.55 * (1 - k), SHAPE.glow);
+    }
+  }
+  if (sm.age >= sm.duration) {
+    burst(g, [sm.x, sm.y + 0.85, sm.z], C.gold, 18);
+    fx(g, sm.x, sm.y + 0.9, sm.z, 0.5, C.gold, 0.8, SHAPE.star, rng.range(0, 6));
+    ext.slotMachine = null;
+  }
+}
+
 // ------------------------------------------------------------ room movers ----
 const CONGA_CX = 0, CONGA_CZ = -0.75, CONGA_AX = 1.85, CONGA_AZ = 1.35;
 function congaPoint(u) {
@@ -1577,6 +1633,7 @@ export function updateWorld(g, ext, dt, fy, time, ctx) {
   updateShower(g, ext, dt, fy, time);
   updateTrees(g, ext, dt, fy, time);
   updateVolcano(g, ext, dt, fy, time);
+  updateSlotMachine(g, ext, dt, fy, time);
   updateMeteorStrike(g, ext, dt, fy, time);
   updateConga(g, ext, dt, time);
   updateDescent(g, ext, dt, fy, time);
