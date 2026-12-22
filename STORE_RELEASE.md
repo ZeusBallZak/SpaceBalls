@@ -249,7 +249,7 @@ ovr-platform-util upload-quest-build `
   --app-id <HORIZON_APP_ID> --app-secret <APP_SECRET> `
   --apk app-release-signed.apk `
   --channel ALPHA --age-group TEENS_AND_ADULTS `
-  --notes "SpaceBalls 4 — direct mixed-reality launch" --disable-progress-bar
+  --notes "SpaceBalls 5 — direct mixed-reality launch" --disable-progress-bar
 ```
 
 - Channels: `ALPHA` / `BETA` / `RC` (invite testers by email/alias/URL) → `STORE` (Production) when
