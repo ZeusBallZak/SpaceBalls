@@ -178,7 +178,7 @@ await test('Bubblewrap project in the repo is release-ready (immersive mode, SDK
   assert.equal(twa.appVersion, '4', 'twa-manifest appVersion 4');
   assert.equal(twa.appVersionName, '4', 'twa-manifest appVersionName 4');
   assert.ok(/versionName "4"/.test(g), 'app/build.gradle versionName 4');
-  assert.ok(read('sw.js').includes("const CACHE_VERSION = 'v4-1';"), 'service worker cache version v4-1');
+  assert.ok(read('sw.js').includes("const CACHE_VERSION = 'v4-2';"), 'service worker cache version v4-2');
   assert.equal(twa.maskableIconUrl, 'https://spaceballsballs.netlify.app/icons/icon-512-maskable.png', 'twa maskable + monochrome icon URLs');
   assert.equal(twa.monochromeIconUrl, 'https://spaceballsballs.netlify.app/icons/icon-48-monochrome.png');
   assert.ok(read('STORE_RELEASE.md').includes('version 4') && !read('STORE_RELEASE.md').includes('2.1.0'), 'release guide documents version 4');

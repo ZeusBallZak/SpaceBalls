@@ -1273,7 +1273,7 @@ The repository-side pieces are already in place:
 | `manifest.webmanifest` | Installable PWA manifest: `name`/`short_name` SpaceBalls, root `id`/`scope`/`start_url` (`/`), `display: standalone`, `orientation: landscape`, deep-space `#05030f` theme/background, `theme_color_dark: #000000`, `icons`: `icons/icon-192.png`, `icons/icon-512.png` (`any`), `icons/icon-512-maskable.png` (`maskable`) and `icons/icon-48-monochrome.png` (`monochrome`). |
 | `index.html` + `style.css` | Minimal mixed-reality shell: the compact **`#launch-gate`** (the only 2D screen: icon, SPACEBALLS title, `Mixed Reality - Meta Quest 3 / 3S`, status line, error box, **Enter Mixed Reality** retry button, privacy-policy link), an inline XR bootstrap script that requests `immersive-ar` during HTML parsing for installed TWA launches (Digital Goods service / standalone display mode / `android-app://` referrer; skipped when offline or insecure), the in-headset DOM-overlay HUD (`#xr-overlay`) and the hidden dormant desktop HUD. **All landing/intro page markup, styles and `src/landing.js` were removed**; the Desktop Preview / Leave preview buttons are gone. |
 | `icons/icon-*.png` | Published icons (192, 512 `any`, 512 `maskable`) rendered from the designer artwork `icons/Designer.png` (1254?1254, full-bleed, fully opaque RGBA PNGs; `Designer.png` stays in the repo as source art but is excluded from deployment). The 512 px icon also serves as the 512?512 store listing icon. `scripts/generate-icons.mjs` (`npm run icons`) is only a procedural fallback and refuses to overwrite existing icons unless `--force` is passed. |
-| `sw.js` | Service worker (`spaceballs-v4-1`): precaches the app shell (HTML/CSS/manifest/privacy + all four manifest icons + every `src/*.js`; no landing.js), purges older `spaceballs-*` caches on activate, `skipWaiting()` + `clients.claim()`. Navigations and shell files are **network-first** (a deploy is picked up immediately) with a cached `index.html` fallback offline; `audio/**` is **stale-while-revalidate**; `/api/`, `/tests/`, `/.well-known/` and `sw.js` are never intercepted. **Bump `CACHE_VERSION` on every deploy.** Registered best-effort on load from `src/main.js`. |
+| `sw.js` | Service worker (`spaceballs-v4-2`): precaches the app shell (HTML/CSS/manifest/privacy + all four manifest icons + every `src/*.js`; no landing.js), purges older `spaceballs-*` caches on activate, `skipWaiting()` + `clients.claim()`. Navigations and shell files are **network-first** (a deploy is picked up immediately) with a cached `index.html` fallback offline; `audio/**` is **stale-while-revalidate**; `/api/`, `/tests/`, `/.well-known/` and `sw.js` are never intercepted. **Bump `CACHE_VERSION` on every deploy.** Registered best-effort on load from `src/main.js`. |
 | `privacy.html` | Store-ready privacy policy linked from the launch gate: no accounts/ads/analytics, no personal data collected, passthrough camera/depth data processed on-device and never recorded or transmitted, on-device cache explanation, hosting logs, data deletion requests (public GitHub issue tracker), children, changes and contact sections. |
 | `src/main.js` | App modes `gate` / `xr` / `desktop` (dormant). **Direct mixed-reality launch**: installed TWA is detected from launch signals - `window.getDigitalGoodsService` (Meta WebXR PWA guide), `matchMedia('(display-mode: standalone)')` / `fullscreen`, or `document.referrer` starting with `android-app://` (covers the store WebXR PWA **and** adb-sideloaded signed APKs where Digital Goods may be absent) - and `launchIntoMR()` / `enterXR()` request `immersive-ar` immediately after page load with no feature-detection await and no tap. A store-installed PWA without standalone display mode is also detected via `window.getDigitalGoodsService` + confirmed `immersive-ar` support. A regular browser tab with XR support shows the gate with **Enter Mixed Reality** (tap = user activation); without XR it explains Meta Quest 3 / 3S is required. If a session closes within 2.5 s of starting, the gate shows the Quest Browser v150 instant-teardown hint. **Desktop preview disabled** (`DESKTOP_PREVIEW_ENABLED = false`, no preview buttons/listeners/params). **Offline notice** + automatic retry on `online`; friendly error copy with detail + `adb reverse` hint only on `localhost`/`127.0.0.1`; hidden-session pause via `visibilitychange`. |
 | `src/xr.js` | `XRSessionController` takes an `onVisibility` callback, registers `visibilitychange` on the session (removed on `end`) and reports `session.visibilityState`. `start()` first consumes a session pre-requested by the index.html inline bootstrap (`window.__sballsXrBoot`), then falls back to its own `requestSession('immersive-ar')` attempts. Cancels viewer/controller hit-test sources on session end and drops hit-test requests that resolve after their input source disappeared. |
@@ -4147,6 +4147,53 @@ then applied to `src/ext_shaders.js` and `src/ext_render.js`:
   `ext-makeover-looks`, `ext-screen-filters`), and `tests/extended-visuals.test.mjs` verifies the new
   SDF/noise/Worley/thin-film/halftone/VHS techniques, the 18 shape ids, the 17-float sprite layout and the
   README research notes.
+
+### Web research: per-weapon & powerup crystal textures (all 156 weapons)
+
+All 156 weapon/powerup pickups share one faceted crystal mesh and the PBR clearcoat shader `POWERUP_FS`.
+Previously each weapon's crystal differed only by `uColor` (the same metallic car-paint gem). After web
+research into procedural material detail and pickup readability, every weapon key (52 original + 104
+extended) is now mapped in `src/crystal_textures.js` to one of **15 procedural material families**, plus a
+deterministic seed and a complementary accent colour derived from the weapon's crystal colour:
+
+| Research source | Technique | Applied to |
+| --- | --- | --- |
+| MySimulator, *Procedural Textures in GLSL* (<https://www.mysimulator.uk/content/articles/procedural-textures.html>) | quintic value noise, fBm octaves, domain warping, Worley F1/F2 cellular noise | `fbm2` + `worley2` in `POWERUP_FS`: wood growth rings, hammered dimples/rims, staggered reptile/fish scales, magma cracks, frost rime/cracks, water caustics/bubbles, gem facets |
+| The Book of Shaders / Inigo Quilez (<https://thebookofshaders.com/>) | domain warping (`fbm(p + fbm(p))`), cosine palettes | animated magma/energy filaments, cosmic nebula warps, thin-film iridescence spectrum |
+| *Bump Maps Need Units* (<https://ben3d.ca/blog/bump-maps-need-units>) | height-gradient bump normals from screen-space derivatives instead of extra geometry | `POWERUP_FS` converts each pattern's height field into a perturbed normal with `dFdx/dFdy(vWorldPos)` + `dFdx/dFdy(pat.h)` |
+| 4rknova, *Implementing a foil sticker effect* (<https://www.4rknova.com/blog/2025/08/30/foil-sticker>) | layered clearcoat + metallic flakes, Fresnel, thin-film iridescence | iridescent Fresnel sheen, roughness breakup of env reflections and sparkle; per-weapon micro-flake cells |
+| AI Game Dev, *Visual readability in games* (<https://aigamedev.ai/tutorials/visual-readability-in-games>) + Blacksteinn stylized weapons (<https://blacksteinn.artstation.com/blog/category/6>) | pickup value/colour/pattern contrast, rim/glow, material storytelling | complementary `uAccent` secondary tint, pattern-driven occlusion/gloss, pulsing emissive veins/stars/circuit traces, brighter halo contrast |
+
+**15 material families** (`CRYSTAL_PATTERNS` ids 1-15; `classic` 0 is kept for non-crystal users of the same
+shader such as bananas, the Come Over Here chain and sticky bombs): `wood` (boomerang, coconut, mapletree,
+chopsticklasers, bellows, willowtree), `brushed` (shotgun, machinegun, homing, torpedoes, samurai, ...),
+`hammered` (basketball, bowlingball, asteroid, hotpotato), `scale` (risingdragon, kaiju, dinoworlds,
+frograin, slipperyeel, buzzswarm, porcupineshotgun), `magma` (flamethrower, volcano, nuke, meteorcluster,
+meteorfist, meteorstrike, dragonbreathshotgun, chakram), `frost` (snow, misterfreeze, frostspray,
+frostthrower, hailstorm, snowglobe), `aqua` (flood, rain, bubbleshotgun, soapspray, powerspray, beer,
+cloudnine, ...), `confection` (banana, watermelon, dumpling, gumball weapons, donutworld, candyrain, sushi,
+pizza, ...), `cosmic` (starpower, moonpower, pulsarpower, comet, wormhole, bigbang, ascension, ...),
+`circuit` (roboto, glitch, pixelate, cubeworld, helix/orbit/net lasers, pausebutton, slotmachine, ...),
+`origami` (origamiworld, comicpanel, kitestorm, lasso, bungeejump, planettalentshow, sewingmachinegun,
+trampolinefloor, stickergun), `bloom` (sakura, cactus, coralreef, butterflyswarm, wind, cupid, heartbreaker,
+tattoogun), `fur` (kitty, charlie, puppy, purrcycat, noodlesgoose), `gem` (disco, abundance, ooocolors,
+frisbee, karaoke, kaleidoscope, lowpoly, wobbletop, luckycatshower) and `energy` (duallasers, quadlaser,
+lightning, balllightning, staticcling, rift, spin, energygel, vaporwave, fastforward, repulsor, ...).
+
+- **`src/crystal_textures.js`** - explicit 156-key `CRYSTAL_STYLES` table, `CRYSTAL_PATTERNS` ids, FNV-style
+  deterministic `crystalSeedFor(key)` (0..100) and HSL complement `crystalAccentFor(color, pattern, seed)`.
+- **`src/game.js`** - `spawnPowerup` stores `crystalFamily`, `crystalPattern`, `crystalSeed`,
+  `crystalAccent` on each pickup.
+- **`src/scene.js`** - uploads `uPattern`, `uSeed`, `uAccent` per crystal; non-crystal `POWERUP_FS` passes
+  (chain, stickies, bananas) explicitly reset to pattern 0; falls back to `crystalTextureFor(type, color)`
+  for manually created powerups.
+- **`src/shaders.js`** - `POWERUP_VS` also passes the object-space normal (`vObjNormal`) for triplanar
+  blending; `POWERUP_FS` adds the 15 `pat2` material families, triplanar projection (texture sticks to the
+  spinning crystal without UVs), height-gradient bump normals, accent tinting, roughness breakup,
+  thin-film iridescence and pulsing emissive veins/stars/circuit traces.
+- **Tests** - `tests/shader-check.html` compiles the upgraded `powerup` program (`POWERUP_VS/FS`), and
+  `tests/crystal-textures.test.mjs` verifies all 156 weapons have a style/pattern/seed/accent, unique seeds
+  within families, spawnPowerup fields, renderer uniform wiring and shader/README research tokens.
 
 ### Debugging & efficiency pass
 

@@ -96,6 +96,8 @@
       SNOW_FS,
       RAIN_VS,
       RAIN_FS,
+      POWERUP_VS,
+      POWERUP_FS,
       PLANET_VS,
       PLANET_PROGRAMS,
     } from '../src/shaders.js';
@@ -187,6 +189,7 @@
     check('ooo-colors-filter', OOOCOLORS_VS, OOOCOLORS_FS);
     check('snowflakes', SNOW_VS, SNOW_FS);
     check('rain-streaks', RAIN_VS, RAIN_FS);
+    check('powerup', POWERUP_VS, POWERUP_FS);
     for (const prog of PLANET_PROGRAMS) check('planet-' + prog.key, PLANET_VS, prog.source);
 
     const failed = lines.filter((l) => l.startsWith('FAIL')).length;

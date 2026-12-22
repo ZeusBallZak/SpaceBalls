@@ -4129,39 +4129,58 @@ uniform mat4 uViewProj;
 out vec3 vWorldPos;
 out vec3 vWorldNormal;
 out vec3 vObjPos;
+out vec3 vObjNormal;
 
 void main() {
   vec4 wp = uModel * vec4(aPosition, 1.0);
   vWorldPos = wp.xyz;
   vWorldNormal = mat3(uModel) * aNormal;
   vObjPos = aPosition;
+  vObjNormal = aNormal;
   gl_Position = uViewProj * wp;
 }`;
 
-// Coloured metallic car-paint material for the weapon powerup crystals.
-// Keeps the weapon colour as the paint base and layers:
+// Coloured metallic car-paint material for the weapon powerup crystals, with
+// per-weapon procedural material detail (see src/crystal_textures.js for the
+// 156-weapon style table). Keeps the weapon colour as the paint base and layers:
 //   * basecoat with "flop" (bright face-on, deeper at grazing angles),
 //   * tinted metallic base reflection from an equirectangular studio env map
 //     (soft mip level + broken up by tiny per-flake micro-normals),
 //   * clearcoat mirror reflections of the env map's softboxes/ring lights
-//     with Fresnel weighting,
-//   * sharp direct-light clearcoat glint + metallic flake sparkle specks.
+//     with Fresnel weighting and roughness breakup,
+//   * sharp direct-light clearcoat glint + metallic flake sparkle specks,
+//   * one of 15 object-space triplanar procedural detail families (wood grain,
+//     brushed metal, hammered dimples, reptile scales, magma cracks, frost,
+//     water/bubbles, confection swirls/sprinkles, nebula/stars, circuit traces,
+//     origami facets, floral petals, fur, gem facets, energy filaments),
+//   * height-gradient bump normals derived from dFdx/dFdy (no extra geometry),
+//   * complementary accent tinting, thin-film iridescence and pulsing emissive
+//     veins for readable, high-contrast pickups.
+// Research: procedural fBm/Worley/domain-warped materials (mysimulator.uk,
+// The Book of Shaders / Inigo Quilez), derivative bump mapping
+// (ben3d.ca/blog/bump-maps-need-units), clearcoat/iridescence flake layering
+// (4rknova.com foil-sticker), and stylized pickup readability (aigamedev.ai).
 export const POWERUP_FS = `#version 300 es
 precision highp float;
 
 in vec3 vWorldPos;
 in vec3 vWorldNormal;
 in vec3 vObjPos;
+in vec3 vObjNormal;
 
 uniform vec3 uCamPos;
 uniform vec3 uColor;
+uniform vec3 uAccent;
 uniform float uTime;
 uniform float uHighlight;
+uniform float uPattern;
+uniform float uSeed;
 uniform sampler2D uEnvMap;
 
 out vec4 outColor;
 
 const float PI = 3.14159265;
+const float TAU = 6.2831853;
 
 vec2 dirToEquirect(vec3 d) {
   d = normalize(d);
@@ -4188,14 +4207,265 @@ vec3 hash33(vec3 p) {
   );
 }
 
+float hash21(vec2 p) {
+  p = fract(p * vec2(123.34, 456.21));
+  p += dot(p, p + 45.32);
+  return fract(p.x * p.y);
+}
+
+float vnoise(vec2 p) {
+  vec2 i = floor(p);
+  vec2 f = fract(p);
+  vec2 u = f * f * f * (f * (f * 6.0 - 15.0) + 10.0);
+  float a = hash21(i);
+  float b = hash21(i + vec2(1.0, 0.0));
+  float c = hash21(i + vec2(0.0, 1.0));
+  float d = hash21(i + vec2(1.0, 1.0));
+  return mix(mix(a, b, u.x), mix(c, d, u.x), u.y);
+}
+
+float fbm2(vec2 p) {
+  float v = 0.0;
+  float a = 0.5;
+  for (int i = 0; i < 4; i++) {
+    v += a * vnoise(p);
+    p = p * 2.03 + vec2(17.3, 9.1);
+    a *= 0.5;
+  }
+  return v;
+}
+
+// Worley / cellular noise: distance to the nearest (F1) and second-nearest
+// (F2) feature points. F1 gives domes/cells, F2-F1 gives cracks/scale ridges.
+vec2 worley2(vec2 p) {
+  vec2 i = floor(p);
+  vec2 f = fract(p);
+  float d1 = 8.0;
+  float d2 = 8.0;
+  for (int y = -1; y <= 1; y++) {
+    for (int x = -1; x <= 1; x++) {
+      vec2 nb = vec2(float(x), float(y));
+      vec2 cell = i + nb;
+      vec2 jitter = vec2(hash21(cell + 1.3), hash21(cell + 7.7));
+      vec2 r = nb + jitter - f;
+      float d = dot(r, r);
+      if (d < d1) { d2 = d1; d1 = d; } else if (d < d2) { d2 = d; }
+    }
+  }
+  return sqrt(vec2(d1, d2));
+}
+
+struct Pat {
+  float h;     // height / occlusion detail (feeds the bump normal + shading)
+  float tint;  // secondary colour mix mask (blends paint toward uAccent)
+  float glow;  // emissive veins / sparkles / stars
+  float rough; // clearcoat roughness breakup (0 = mirror, 1 = matte)
+};
+
+Pat pat2(vec2 p, float id, float seed, float t) {
+  // 0: classic metallic car-paint micro grain (bananas, chain, fallback)
+  if (id < 0.5) {
+    float g = fbm2(p * vec2(5.0, 2.2) + seed);
+    return Pat(0.45 + 0.25 * g, g * 0.3, 0.0, 0.12);
+  }
+  // 1: wood - warped growth rings + elongated grain pores
+  if (id < 1.5) {
+    float warp = fbm2(p * 0.9 + seed * 1.7);
+    float rings = sin(length(p * vec2(1.7, 0.75)) * 15.0 + warp * 6.0 + seed);
+    float grain = fbm2(vec2(p.x * 15.0 + warp * 3.0, p.y * 1.8) + seed);
+    float h = 0.58 * (0.5 + 0.5 * rings) + 0.42 * grain;
+    return Pat(h, 0.5 + 0.5 * rings, 0.0, 0.55);
+  }
+  // 2: brushed metal - long anisotropic streaks + fine parallel lines
+  if (id < 2.5) {
+    float streak = fbm2(vec2(p.x * 26.0 + seed * 3.0, p.y * 2.0));
+    float lines = 0.5 + 0.5 * sin(p.y * 42.0 + streak * 7.0 + seed);
+    float h = 0.6 * lines + 0.4 * streak;
+    return Pat(h, smoothstep(0.32, 0.82, streak), 0.0, 0.28);
+  }
+  // 3: hammered metal - dimpled Worley domes with raised rims
+  if (id < 3.5) {
+    vec2 w = worley2(p * 3.6 + seed);
+    float dome = smoothstep(0.0, 0.55, w.x);
+    float rim = 1.0 - smoothstep(0.04, 0.14, w.y - w.x);
+    float h = 0.78 * dome + 0.22 * rim;
+    return Pat(h, rim, 0.0, 0.35);
+  }
+  // 4: reptile / fish scales - staggered Worley rows with ridge edges
+  if (id < 4.5) {
+    vec2 q = p * vec2(3.4, 5.2);
+    q.x += 0.5 * floor(q.y) + seed;
+    vec2 w = worley2(q);
+    float ridge = 1.0 - smoothstep(0.04, 0.13, w.y - w.x);
+    float dome = smoothstep(0.0, 0.5, w.x);
+    float h = 0.68 * dome + 0.32 * ridge;
+    return Pat(h, ridge * 0.85 + dome * 0.3, ridge * 0.08, 0.3);
+  }
+  // 5: magma / ember rock - domain-warped fBm with glowing cracks
+  if (id < 5.5) {
+    vec2 q = p * 1.9 + seed * 2.0;
+    vec2 warp = vec2(fbm2(q + vec2(1.7, 9.2)), fbm2(q + vec2(8.3, 2.8)));
+    float n = fbm2(q + warp * 2.2 + vec2(t * 0.05, -t * 0.035));
+    float crack = 1.0 - smoothstep(0.025, 0.085, abs(n - 0.5));
+    float pulse = 0.65 + 0.35 * sin(t * 3.0 + n * 18.0);
+    return Pat(n, 1.0 - crack * 0.6, crack * pulse, 0.5);
+  }
+  // 6: frost / ice - crystalline Worley cracks, rime and twinkling glints
+  if (id < 6.5) {
+    vec2 w = worley2(p * 4.4 + seed);
+    float cracks = 1.0 - smoothstep(0.025, 0.1, w.y - w.x);
+    float frost = fbm2(p * 11.0 + seed);
+    float sparkle = smoothstep(0.84, 0.98, fbm2(p * 19.0 + w.x * 3.0 + seed));
+    float h = 0.55 * frost + 0.45 * (1.0 - smoothstep(0.0, 0.3, w.x));
+    return Pat(h, cracks * 0.8 + sparkle * 0.45, sparkle * 0.85 + cracks * 0.12, 0.2);
+  }
+  // 7: water / bubbles - drifting caustic waves + foam bubble rings
+  if (id < 7.5) {
+    vec2 q = p * 2.6 + vec2(seed * 1.7, seed * 0.9 + t * 0.12);
+    float wave = sin(q.x * 2.4 + fbm2(q * 1.3) * 4.5 + q.y * 1.8);
+    float caust = abs(wave);
+    vec2 w = worley2(q * 1.7 + seed);
+    float bubbles = (1.0 - smoothstep(0.04, 0.15, abs(w.x - 0.28))) + (1.0 - smoothstep(0.02, 0.07, w.y - w.x)) * 0.55;
+    float h = 0.58 * (1.0 - caust) + 0.42 * bubbles;
+    return Pat(h, caust * 0.55 + bubbles * 0.45, bubbles * 0.32, 0.12);
+  }
+  // 8: confection / food - glossy candy swirls + sprinkles / seeds
+  if (id < 8.5) {
+    vec2 q = p * 2.6 + seed;
+    float swirl = 0.5 + 0.5 * sin(q.x * 2.8 + sin(q.y * 2.2 + seed * 3.0) * 1.6);
+    vec2 sg = floor(q * 11.0);
+    float rnd = hash21(sg);
+    vec2 sp = fract(q * 11.0) - vec2(0.25 + 0.5 * hash21(sg + 3.1), 0.25 + 0.5 * hash21(sg + 7.7));
+    float sprinkle = step(0.93, rnd) * smoothstep(0.42, 0.08, length(sp));
+    float h = 0.62 * swirl + 0.38 * sprinkle;
+    return Pat(h, swirl, sprinkle * 1.3, 0.16);
+  }
+  // 9: cosmic - domain-warped nebula clouds + sparse bright stars
+  if (id < 9.5) {
+    vec2 q = p * 1.9 + seed * 1.3;
+    vec2 warp = vec2(fbm2(q * 0.8 + 2.1), fbm2(q * 0.8 + 7.7));
+    float neb = fbm2(q * 1.3 + warp * 2.6);
+    vec2 sc = q * 9.0;
+    float star = step(0.955, hash21(floor(sc))) * smoothstep(0.42, 0.04, length(fract(sc) - 0.5));
+    float h = 0.4 * neb + 0.6 * star;
+    return Pat(h, neb, star * 1.9 + smoothstep(0.6, 0.9, neb) * 0.16, 0.18);
+  }
+  // 10: circuit board - grid traces, solder nodes, glowing data paths
+  if (id < 10.5) {
+    vec2 q = p * 4.2 + seed;
+    vec2 f = fract(q);
+    vec2 n = floor(q);
+    float hLine = (1.0 - smoothstep(0.03, 0.085, abs(f.y - 0.5))) * step(0.5, hash21(n + vec2(floor(f.x * 2.0), 4.0)));
+    float vLine = (1.0 - smoothstep(0.03, 0.085, abs(f.x - 0.5))) * step(0.5, hash21(n + vec2(9.0, floor(f.y * 2.0))));
+    float trace = max(hLine, vLine);
+    float node = smoothstep(0.17, 0.05, length(f - 0.5));
+    float h = 0.45 + 0.4 * trace + 0.15 * node;
+    return Pat(h, max(trace, node), trace * 0.85 + node * 0.55, 0.15);
+  }
+  // 11: origami / paper - creased triangular facets + paper fibres
+  if (id < 11.5) {
+    vec2 q = p * 3.4 + seed;
+    vec2 f = abs(fract(q) - 0.5);
+    float facet = max(max(f.x, f.y), 1.0 - (f.x + f.y));
+    float crease = smoothstep(0.42, 0.5, max(f.x, f.y)) + smoothstep(0.4, 0.5, f.x + f.y) * 0.6;
+    float fiber = fbm2(p * 22.0 + seed);
+    float h = 0.55 * facet + 0.25 * fiber + 0.2 * crease;
+    return Pat(h, clamp(crease * 0.65 + fiber * 0.35, 0.0, 1.0), 0.0, 0.6);
+  }
+  // 12: floral / botanical - radial petals, veins and a glowing heart
+  if (id < 12.5) {
+    vec2 q = p * 2.2 + seed * 1.7;
+    float ang = atan(q.y, q.x);
+    float rad = length(q);
+    float petals = 0.5 + 0.5 * sin(ang * 7.0 + sin(rad * 4.0 + seed * 6.0) * 2.0);
+    float vein = 0.5 + 0.5 * sin(ang * 28.0 + rad * 8.0);
+    float center = exp(-rad * rad * 3.0);
+    float h = 0.5 * petals * (1.0 - rad * 0.22) + 0.25 * vein + 0.25 * center;
+    return Pat(h, petals * 0.65 + vein * 0.22, center * 0.28, 0.25);
+  }
+  // 13: fur / feathers - combed strands + soft undercoat noise
+  if (id < 13.5) {
+    vec2 q = vec2(p.x * 13.0 + fbm2(p * 2.0 + seed) * 3.0, p.y * 3.0);
+    float strands = fbm2(q + seed * 4.0);
+    float fine = vnoise(q * 2.6 + seed);
+    float h = 0.65 * strands + 0.35 * fine;
+    return Pat(h, smoothstep(0.34, 0.8, strands), 0.0, 0.55);
+  }
+  // 14: gem / prism - faceted Worley cells, caustic edges and glints
+  if (id < 14.5) {
+    vec2 q = p * 2.6 + seed;
+    vec2 w = worley2(q * 1.9);
+    float facet = smoothstep(0.0, 0.45, w.x);
+    float edge = 1.0 - smoothstep(0.02, 0.075, w.y - w.x);
+    float glint = pow(0.5 + 0.5 * sin((w.x + fbm2(q * 3.6)) * 18.0 + t * 1.4), 8.0);
+    float h = 0.45 * facet + 0.35 * edge + 0.2 * glint;
+    return Pat(h, edge * 0.65 + facet * 0.25, glint * 0.8 + edge * 0.12, 0.08);
+  }
+  // 15: energy / plasma - animated warped filaments and hot cores
+  vec2 q = p * 2.4 + seed * 1.6;
+  vec2 warp = vec2(fbm2(q + vec2(0.0, t * 0.06)), fbm2(q + vec2(5.2, 1.3 - t * 0.045)));
+  float n = fbm2(q + warp * 2.4);
+  float filament = 1.0 - smoothstep(0.015, 0.075, abs(n - 0.5));
+  float core = smoothstep(0.35, 0.85, 1.0 - abs(n - 0.5) * 2.0);
+  float pulse = 0.7 + 0.3 * sin(t * 5.0 + n * 16.0);
+  float h = 0.5 * n + 0.5 * filament;
+  return Pat(h, core * 0.5 + filament * 0.5, filament * pulse * 1.5 + core * pulse * 0.35, 0.15);
+}
+
+// Object-space triplanar blend (texture sticks to the spinning crystal, no UVs
+// needed): the dominant object-axis projections are weighted by the object
+// normal and their height/tint/glow/roughness fields combined.
+Pat triPattern(vec3 p, float id, float seed, float t) {
+  vec3 an = abs(normalize(vObjNormal));
+  vec3 aw = an * an * an;
+  aw /= max(aw.x + aw.y + aw.z, 1e-4);
+  Pat x = pat2(p.yz, id, seed, t);
+  Pat y = pat2(p.xz, id, seed + 17.3, t);
+  Pat z = pat2(p.xy, id, seed + 31.7, t);
+  return Pat(
+    x.h * aw.x + y.h * aw.y + z.h * aw.z,
+    x.tint * aw.x + y.tint * aw.y + z.tint * aw.z,
+    x.glow * aw.x + y.glow * aw.y + z.glow * aw.z,
+    x.rough * aw.x + y.rough * aw.y + z.rough * aw.z
+  );
+}
+
 void main() {
-  vec3 N = normalize(vWorldNormal);
+  vec3 N0 = normalize(vWorldNormal);
   vec3 V = normalize(uCamPos - vWorldPos);
-  float ndv = clamp(dot(N, V), 0.0, 1.0);
   vec3 paint = uColor;
+  float patOn = smoothstep(0.5, 1.5, uPattern);
+
+  // per-weapon object-space procedural material detail
+  Pat pat = triPattern(vObjPos * 2.6, uPattern, uSeed, uTime);
+
+  // Height-gradient bump normal (screen-space derivatives, no geometry cost).
+  vec3 dpx = dFdx(vWorldPos);
+  vec3 dpy = dFdy(vWorldPos);
+  float dhx = dFdx(pat.h);
+  float dhy = dFdy(pat.h);
+  vec3 rx = cross(dpy, N0);
+  vec3 ry = cross(N0, dpx);
+  float det = dot(dpx, rx);
+  float areaBound = length(dpx) * length(dpy);
+  vec3 N = N0;
+  if (areaBound > 1e-8 && abs(det) > 1e-6 * areaBound) {
+    vec3 grad = (dhx * rx + dhy * ry) / det;
+    grad = clamp(grad * (0.012 + 0.05 * patOn), vec3(-1.3), vec3(1.3));
+    N = normalize(N0 - grad);
+  }
+
+  float ndv = clamp(dot(N, V), 0.0, 1.0);
+  float pint = clamp(pat.tint, 0.0, 1.0);
+  float rough = clamp(pat.rough, 0.0, 0.9) * patOn;
+
+  // Primary + complementary accent paint layered by the pattern's tint mask.
+  vec3 detailCol = mix(paint, uAccent, 0.32 + 0.38 * pint);
+  paint = mix(paint, detailCol, patOn * (0.45 + 0.35 * pint));
+  vec3 accentGlow = mix(uAccent, vec3(1.0), 0.35);
 
   // metallic flakes: tiny cell-based micro-facets tilt the reflection
-  vec3 cell = floor(vObjPos * 95.0);
+  vec3 cell = floor(vObjPos * 95.0 + vec3(uSeed * 1.7, uSeed * 2.3, uSeed * 0.9));
   float rnd = hash31(cell);
   vec3 jitter = hash33(cell) - 0.5;
   vec3 Nf = normalize(N + jitter * 0.24 * (0.45 + 0.55 * rnd));
@@ -4203,8 +4473,8 @@ void main() {
   vec3 Rf = reflect(-V, Nf);
 
   vec3 envCoat = sampleEnv(R, 0.0); // mirror clearcoat reflections (softboxes, ring lights)
-  vec3 envFlake = sampleEnv(Rf, 1.0); // broken-up metallic flake glints
-  vec3 envSoft = sampleEnv(R, 2.2); // broad studio ambience
+  vec3 envFlake = sampleEnv(Rf, 1.0 + rough * 1.4); // broken-up metallic flake glints
+  vec3 envSoft = sampleEnv(R, 2.2 + rough); // broad studio ambience
 
   float fres5 = pow(1.0 - ndv, 5.0);
   float fres2 = pow(1.0 - ndv, 2.0);
@@ -4218,27 +4488,40 @@ void main() {
   float flop = mix(1.32, 0.5, pow(1.0 - ndv, 0.85));
   vec3 col = paint * (0.18 + 0.36 * ndl) * flop;
 
+  // pattern height adds crevice occlusion / raised-ridge highlights
+  col *= mix(1.0, 0.72 + 0.44 * clamp(pat.h, 0.0, 1.0), patOn);
+
   // metallic base reflection: soft studio light tinted by the paint colour
   float flakeMask = 0.78 + 0.38 * rnd;
   float metalFres = 0.46 + 0.54 * fres2;
-  col += paint * envSoft * 1.15 * metalFres;
+  col += paint * envSoft * 1.15 * metalFres * (1.0 - 0.3 * rough);
   col += paint * envFlake * (0.36 * flakeMask) * metalFres;
 
   // clearcoat: sharp, mostly neutral mirror reflections + strong grazing Fresnel
   float coatFres = 0.1 + 0.9 * fres5 + 0.3 * fres2;
-  col += mix(vec3(1.0), paint, 0.12) * envCoat * coatFres * 2.0;
+  col += mix(vec3(1.0), paint, 0.12) * envCoat * coatFres * 2.0 * (1.0 - 0.55 * rough);
   // broad gloss sweep from the overhead ring/softboxes, softly tinted by paint
-  col += mix(paint, vec3(1.0), 0.55) * envSoft * (0.28 + 0.5 * fres2);
+  col += mix(paint, vec3(1.0), 0.55) * envSoft * (0.28 + 0.5 * fres2) * (1.0 - 0.35 * rough);
 
   // direct key-light glint (sharp clearcoat hotspot + soft sheen)
-  float specSharp = pow(ndh, 140.0) * 1.55;
+  float specSharp = pow(ndh, 140.0) * 1.55 * (1.0 - 0.6 * rough);
   float specSoft = pow(ndh, 24.0) * 0.2;
   col += vec3(1.0, 0.97, 0.9) * (specSharp + specSoft) * (0.6 + 0.4 * flakeMask);
 
   // metallic flake sparkle: sparse bright specks catching the studio lights
   float envLum = dot(envFlake, vec3(0.3333));
   float sparkle = smoothstep(0.9, 0.99, rnd) * (0.25 + 0.75 * fres2) * (0.3 + 0.7 * envLum);
-  col += mix(paint, vec3(1.0), 0.45) * sparkle * 0.8;
+  col += mix(paint, vec3(1.0), 0.45) * sparkle * 0.8 * (1.0 - 0.45 * rough);
+
+  // thin-film iridescence (strongest on gem / energy / smooth patterns)
+  float film = pow(1.0 - ndv, 2.0);
+  vec3 irid = 0.5 + 0.5 * cos(TAU * (film * 1.2 + pint * 0.55 + vec3(0.0, 0.33, 0.67)));
+  float iridAmt = (0.1 + 0.34 * patOn * (1.0 - rough)) * (0.75 + 0.25 * sin(uTime * 2.2 + uSeed * 5.0));
+  col += mix(paint, irid, 0.6) * film * iridAmt;
+
+  // pattern emissive veins / stars / circuits / sparkles
+  float glowPulse = 0.72 + 0.28 * sin(uTime * 5.0 + uSeed * 11.0 + vObjPos.y * 4.0);
+  col += accentGlow * clamp(pat.glow, 0.0, 2.0) * patOn * glowPulse * 0.95;
 
   // gentle living pulse
   col *= 0.96 + 0.04 * sin(uTime * 4.5);

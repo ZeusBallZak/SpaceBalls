@@ -3,6 +3,7 @@
 // already been set up by the caller.
 
 import { createProgram, createProgramAsync, createBuffer } from './gl.js';
+import { crystalTextureFor } from './crystal_textures.js';
 import { initExtRenderer, drawExtRenderer, EXT_LOOK_KINDS } from './ext_render.js';
 import { buildSphere, buildRing, buildStar, buildCrystal, buildBanana, buildMushroom, buildBeerBottle, buildGlassShard, buildProteinBar, buildFan, buildCupidArrow, buildBoomerang, buildWaterSurface, buildChainLink, buildSpearHead, buildSakuraTree, buildLightCone, buildFish, buildDolphin, buildIcicle, buildIceShard, buildBee, buildRoboto, buildCharlie, buildDumpling, buildGoldCoin, buildNukeCap, buildNukeStem, buildNukeBaseSurge, buildNukeCondensationRing, QUAD_CORNERS } from './geometry.js';
 import { COMEOVERHERE_LINK_SPACING } from './comeoverhere.js';
@@ -2472,6 +2473,9 @@ export class SceneRenderer {
       gl.uniformMatrix4fv(pp.u('uViewProj'), false, viewProj);
       gl.uniform3fv(pp.u('uCamPos'), camPos);
       gl.uniform1f(pp.u('uTime'), time);
+      gl.uniform1f(pp.u('uPattern'), 0);
+      gl.uniform1f(pp.u('uSeed'), 0);
+      gl.uniform3f(pp.u('uAccent'), 0.72, 0.75, 0.8);
       if (this.envTex) {
         gl.activeTexture(gl.TEXTURE0);
         gl.bindTexture(gl.TEXTURE_2D, this.envTex);
@@ -2582,6 +2586,9 @@ export class SceneRenderer {
       gl.uniformMatrix4fv(pp.u('uViewProj'), false, viewProj);
       gl.uniform3fv(pp.u('uCamPos'), camPos);
       gl.uniform1f(pp.u('uTime'), time);
+      gl.uniform1f(pp.u('uPattern'), 0);
+      gl.uniform1f(pp.u('uSeed'), 0);
+      gl.uniform3f(pp.u('uAccent'), 0.32, 0.14, 0.55);
       if (this.envTex) {
         gl.activeTexture(gl.TEXTURE0);
         gl.bindTexture(gl.TEXTURE_2D, this.envTex);
@@ -3130,13 +3137,27 @@ export class SceneRenderer {
             m4rotX(0.22),
             m4scale(u.radius * u.scaleMul)
           );
+          // Per-weapon crystal material: family pattern, deterministic seed and
+          // complementary accent (computed at spawn; fallback for manual/test
+          // powerup objects that predate the fields).
+          const style = u.crystalPattern !== undefined ? null : crystalTextureFor(u.type || 'blaster', u.color || [1, 1, 1]);
+          const pattern = u.crystalPattern ?? (style ? style.pattern : 0);
+          const seed = u.crystalSeed ?? (style ? style.seed : 0);
+          const accent = u.crystalAccent || (style ? style.accent : u.color) || [1, 1, 1];
           gl.uniformMatrix4fv(pp.u('uModel'), false, m);
           gl.uniform3f(pp.u('uColor'), u.color[0], u.color[1], u.color[2]);
+          gl.uniform3f(pp.u('uAccent'), accent[0], accent[1], accent[2]);
+          gl.uniform1f(pp.u('uPattern'), pattern);
+          gl.uniform1f(pp.u('uSeed'), seed);
           gl.uniform1f(pp.u('uHighlight'), u.highlight || 0);
           gl.drawArrays(gl.TRIANGLES, 0, this.crystalCount);
         }
       }
       if (hasBananas) {
+        // Bananas keep the classic car-paint grain (pattern 0), not the last
+        // crystal's procedural material family.
+        gl.uniform1f(pp.u('uPattern'), 0);
+        gl.uniform1f(pp.u('uSeed'), 0);
         // Thrown bananas: procedurally modelled ridged crescent with a green
         // stem and dark blossom nub, spinning/tumbling in flight (rotation
         // driven by the projectile's own spin angle).

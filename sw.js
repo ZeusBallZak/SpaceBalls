@@ -14,14 +14,14 @@
 //
 // BUMP CACHE_VERSION on every deploy so old caches are purged.
 const CACHE_PREFIX = 'spaceballs-';
-const CACHE_VERSION = 'v4-1';
+const CACHE_VERSION = 'v4-2';
 const CACHE_NAME = CACHE_PREFIX + CACHE_VERSION;
 
 const SHELL = [
   './', './index.html', './style.css', './privacy.html', './manifest.webmanifest',
   './icons/icon-192.png', './icons/icon-512.png', './icons/icon-512-maskable.png', './icons/icon-48-monochrome.png',
   './src/abundance.js', './src/ascension.js', './src/audio.js', './src/beer.js', './src/boomerang.js', './src/buzzswarm.js',
-  './src/cert-gen.js', './src/charlie.js', './src/comeoverhere.js', './src/comets.js', './src/cubeworld.js', './src/cupid.js',
+  './src/cert-gen.js', './src/charlie.js', './src/comeoverhere.js', './src/comets.js', './src/crystal_textures.js', './src/cubeworld.js', './src/cupid.js',
   './src/dance.js', './src/debris.js', './src/depth.js', './src/disco.js', './src/duallasers.js', './src/dumpling.js',
   './src/effects.js', './src/env-map.js', './src/explosions.js', './src/ext_animals.js', './src/ext_objects.js', './src/ext_plants.js',
   './src/ext_render.js', './src/ext_shaders.js', './src/extended.js', './src/extended_defs.js', './src/extended_update.js', './src/extended_world.js',

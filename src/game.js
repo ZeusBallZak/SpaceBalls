@@ -4,6 +4,7 @@ import { clamp, raySphere, m4invert } from './math.js';
 import { planetOrientationMatrix } from './planet-orientation.js';
 import { ProjectileSystem } from './projectiles.js';
 import { EXTENDED_DEFS, EXTENDED_SET } from './extended_defs.js';
+import { crystalTextureFor } from './crystal_textures.js';
 import { createExtState, fireExtended } from './extended.js';
 import { updateExtended, applyExtClock } from './extended_update.js';
 import { createWave, WAVE_LIFE } from './wave.js';
@@ -2863,10 +2864,15 @@ export class Game {
     if (!pos) return false;
     const rng = this.rng;
     const type = this.pickPowerupType();
+    const crystal = crystalTextureFor(type, WEAPONS[type].color);
     this.powerups.push({
       id: ++this.powerupSeq,
       type,
       color: WEAPONS[type].color,
+      crystalFamily: crystal.family,
+      crystalPattern: crystal.pattern,
+      crystalSeed: crystal.seed,
+      crystalAccent: crystal.accent,
       x: pos[0],
       y: pos[1],
       z: pos[2],
