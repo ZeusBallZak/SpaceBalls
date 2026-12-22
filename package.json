@@ -1,6 +1,6 @@
 {
   "name": "spaceballs",
-  "version": "4",
+  "version": "5",
   "private": true,
   "type": "module",
   "description": "SpaceBalls — a WebXR mixed-reality planet shooter with depth-based room occlusion.",

@@ -14,7 +14,7 @@
 //
 // BUMP CACHE_VERSION on every deploy so old caches are purged.
 const CACHE_PREFIX = 'spaceballs-';
-const CACHE_VERSION = 'v4-4';
+const CACHE_VERSION = 'v5-1';
 const CACHE_NAME = CACHE_PREFIX + CACHE_VERSION;
 
 const SHELL = [
