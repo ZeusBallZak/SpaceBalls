@@ -69,12 +69,14 @@ function canHit(p, target, cooldown, time) {
   if (p.hitTimes) p.hitTimes.set(target, time);
   return true;
 }
-// Gives one unit of ammo back when a returning projectile (Frisbee, Boomerang
-// Missiles) is caught while the player still holds the weapon that fired it.
-// The refund is capped at the weapon's starting ammo (recorded in p.maxAmmo at
-// spawn time) so it can never push the count above its maximum - e.g. when a
-// fresh crystal was picked up or the weapon was cycled back to while an
-// earlier disc was still in flight.
+// Gives one unit of ammo back when a returning Frisbee is caught while the
+// player still holds the weapon that fired it. The refund is capped at the
+// weapon's starting ammo (recorded in p.maxAmmo at spawn time) so it can never
+// push the count above its maximum - e.g. when a fresh crystal was picked up or
+// the weapon was cycled back to while an earlier disc was still in flight.
+// Boomerang Missiles deliberately do NOT refund ammo: one shot launches four
+// homing missiles, so even one catch per volley would make the 3-shot stack
+// self-sustaining (infinite ammo).
 function refundAmmo(g, p) {
   const w = g.weapon;
   if (!w || w.type !== p.key || w.ammo === Infinity) return false;
@@ -904,7 +906,6 @@ function updateHoming(g, p, dt, fy, time) {
     if (d3 < 0.55) {
       fx(g, p.x, p.y, p.z, 0.2, p.color, 0.9, SHAPE.ring);
       if (p.behavior === 'boomerangMissile') {
-        refundAmmo(g, p);
         if (g.audio && typeof g.audio.ext === 'function') g.audio.ext('catch', {});
         if (!p.relaunched && p.life > 1.2) {
           p.relaunched = true;

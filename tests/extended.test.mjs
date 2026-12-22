@@ -763,6 +763,28 @@ test('Frisbee and Chakram arc out and return: catch refills ammo; Chakram hits t
   }
 });
 
+test('Boomerang Missiles never refund ammo on catch: 3-shot ammo stays finite', () => {
+  const h = fresh();
+  const p = addPlanet(h.game, 0, 1.5, -1.2, 0.3);
+  fireAt(h.game, 'boomerangmissiles', p);
+  assert.equal(h.game.weapon.type, 'boomerangmissiles');
+  assert.equal(h.game.weapon.ammo, 2, 'one shot spends one of the 3 ammo');
+  assert.equal(proj(h.game, (x) => x.behavior === 'boomerangMissile').length, 4, 'one shot launches four missiles');
+  step(h, 180, DT);
+  const catches = h.calls.ext.filter((k) => k === 'catch').length;
+  assert.ok(catches > 0, 'returning boomerang missile(s) were caught');
+  assert.equal(h.game.weapon.type, 'boomerangmissiles', 'still holding the weapon after catches');
+  assert.equal(h.game.weapon.ammo, 2, 'catching boomerang missiles does not refill ammo');
+  // The remaining two shots empty the stack and revert to the blaster.
+  h.game.fire({ origin: [0, 1.5, 0.6], dir: [0, -0.07, -1] }, 'test');
+  assert.equal(h.game.weapon.ammo, 1);
+  h.game.fire({ origin: [0, 1.5, 0.6], dir: [0, -0.07, -1] }, 'test');
+  assert.equal(h.game.weapon.type, 'blaster', 'after 3 shots the weapon reverts to the blaster');
+  // Even after more catches from the earlier volley, ammo cannot come back.
+  step(h, 180, DT);
+  assert.equal(h.game.weapon.type, 'blaster', 'caught missiles from an old volley cannot refill the blaster');
+});
+
 test('Cloud Nine soft-bounces falling objects for 20 s; Trampoline Floor bounces planets and powerups', () => {
   // Cloud nine
   {
