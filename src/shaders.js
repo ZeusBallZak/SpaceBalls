@@ -4436,9 +4436,9 @@ void main() {
   vec3 paint = uColor;
   float patOn = smoothstep(0.5, 1.5, uPattern);
 
-  // per-weapon object-space procedural material detail: half the previous
-  // tiling frequency (50% less tiled / larger pattern cells).
-  Pat pat = triPattern(vObjPos * 1.3, uPattern, uSeed, uTime);
+  // per-weapon object-space procedural material detail at 2x resolution
+  // (double the pattern sampling frequency: vObjPos * 2.6).
+  Pat pat = triPattern(vObjPos * 2.6, uPattern, uSeed, uTime);
 
   // Height-gradient bump normal (screen-space derivatives, no geometry cost).
   // Bump depth is 25% of the original strength (75% less bumpy).
