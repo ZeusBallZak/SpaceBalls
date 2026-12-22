@@ -9,6 +9,7 @@
 import { PLANET_TYPES, PLANET_HP, POWERUP_RADIUS, POWERUP_BOUND_RADIUS, POWERUP_LIFETIME, WEAPONS } from './game.js';
 import { projectilePatternFor, projectileSeedFor } from './projectile_textures.js';
 import { SLOT_MACHINE } from './slot_machine.js';
+import { randomCrystalStyle } from './crystal_textures.js';
 
 export const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
 export const clamp01 = (v) => (v < 0 ? 0 : v > 1 ? 1 : v);
@@ -280,11 +281,14 @@ function deadTarget(g, p) {
 export function spawnExtraPowerupAt(g, x, y, z, typeOverride = null) {
   const fy = Number.isFinite(g.floorY) ? g.floorY : 0;
   const type = typeOverride || g.pickPowerupType();
-  const def = WEAPONS[type] || WEAPONS.blaster;
+  const crystal = randomCrystalStyle(g.rng);
   const u = {
     id: ++g.powerupSeq,
     type,
-    color: def.color,
+    color: crystal.color,
+    crystalStyle: crystal.key,
+    crystalIndex: crystal.index,
+    crystalColor: crystal.color,
     x: clamp(x, ROOM_X[0] + 0.3, ROOM_X[1] - 0.3),
     y: clamp(y, fy + 0.45, fy + 2.5),
     z: clamp(z, ROOM_Z[0] + 0.3, ROOM_Z[1] - 0.3),

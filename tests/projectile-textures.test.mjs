@@ -6,8 +6,8 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { WEAPONS } from '../src/game.js';
 import { EXTENDED_KEYS } from '../src/extended_defs.js';
-import { CRYSTAL_PATTERNS } from '../src/crystal_textures.js';
 import {
+  PROJECTILE_PATTERN_IDS,
   PROJECTILE_STYLES,
   projectilePatternFor,
   projectileSeedFor,
@@ -29,10 +29,10 @@ test('every extended weapon #53-#156 has an explicit projectile texture family, 
   assert.equal(Object.keys(PROJECTILE_STYLES).length, 104);
   for (const key of EXTENDED_KEYS) {
     const family = PROJECTILE_STYLES[key];
-    assert.ok(family && CRYSTAL_PATTERNS[family] > 0, key + ': valid projectile family');
+    assert.ok(family && PROJECTILE_PATTERN_IDS[family] > 0, key + ': valid projectile family');
     const pattern = projectilePatternFor(key);
     assert.ok(pattern >= 1 && pattern <= 15, key + ': pattern 1..15');
-    assert.equal(pattern, CRYSTAL_PATTERNS[family], key + ': pattern matches family');
+    assert.equal(pattern, PROJECTILE_PATTERN_IDS[family], key + ': pattern matches family');
     const seed = projectileSeedFor(key);
     assert.ok(Number.isFinite(seed) && seed >= 0 && seed < 100, key + ': seed 0..100');
     assert.deepEqual(projectileStyleFor(key), { family, pattern, seed }, key + ': style record');

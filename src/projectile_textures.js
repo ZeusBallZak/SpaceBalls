@@ -2,12 +2,12 @@
 //
 // Extended weapon projectiles, trails and impact billboards are drawn by the
 // shared EXT_SPRITE_FS shader (src/ext_shaders.js). Each weapon key below maps
-// to one of the same 15 researched procedural material families used for the
-// powerup crystals (src/crystal_textures.js) plus a deterministic seed; the
-// sprite renderer uploads those in the previously unused aExtra.z / aExtra.w
-// channels and EXT_SPRITE_FS blends the family's height/tint/glow/roughness
-// detail into the projectile sprite (inside its silhouette, so readability is
-// preserved).
+// to one of 15 researched procedural material families plus a deterministic
+// seed; the sprite renderer uploads those in the previously unused aExtra.z /
+// aExtra.w channels and EXT_SPRITE_FS blends the family's
+// height/tint/glow/roughness detail into the projectile sprite (inside its
+// silhouette, so readability is preserved). Powerup crystals are separate:
+// they use the 6 smooth env-mapped metals in src/crystal_textures.js.
 //
 // Research sources (same material families as the crystal texture pass):
 //   * Procedural Textures in GLSL - fBm, Worley cells, domain warping, wood,
@@ -21,7 +21,37 @@
 //   * Blacksteinn stylized weapons - material contrast / surface storytelling:
 //     https://blacksteinn.artstation.com/blog/category/6
 
-import { CRYSTAL_PATTERNS, crystalSeedFor } from './crystal_textures.js';
+// Projectile-only procedural pattern ids (independent of the 6 powerup
+// crystal metals; the 15 families live in EXT_SPRITE_FS projectilePat).
+export const PROJECTILE_PATTERN_IDS = {
+  classic: 0,
+  wood: 1,
+  brushed: 2,
+  hammered: 3,
+  scale: 4,
+  magma: 5,
+  frost: 6,
+  aqua: 7,
+  confection: 8,
+  cosmic: 9,
+  circuit: 10,
+  origami: 11,
+  bloom: 12,
+  fur: 13,
+  gem: 14,
+  energy: 15,
+};
+
+// Deterministic 0..100 projectile detail seed from the weapon key.
+export function projectileSeedForKey(key) {
+  let h = 2166136261;
+  const s = String(key || '');
+  for (let i = 0; i < s.length; i++) {
+    h ^= s.charCodeAt(i);
+    h = Math.imul(h, 16777619);
+  }
+  return ((h >>> 0) % 10000) / 100;
+}
 
 // Explicit projectile material family for every extended weapon key (#53-#156).
 export const PROJECTILE_STYLES = {
@@ -139,7 +169,7 @@ export function projectilePatternFor(key) {
   if (!key) return 0;
   if (patternCache.has(key)) return patternCache.get(key);
   const family = PROJECTILE_STYLES[key];
-  const pattern = family ? (CRYSTAL_PATTERNS[family] || 0) : 0;
+  const pattern = family ? (PROJECTILE_PATTERN_IDS[family] || 0) : 0;
   patternCache.set(key, pattern);
   return pattern;
 }
@@ -147,7 +177,7 @@ export function projectilePatternFor(key) {
 export function projectileSeedFor(key) {
   if (!key) return 0;
   if (seedCache.has(key)) return seedCache.get(key);
-  const seed = PROJECTILE_STYLES[key] ? crystalSeedFor(key) : 0;
+  const seed = PROJECTILE_STYLES[key] ? projectileSeedForKey(key) : 0;
   seedCache.set(key, seed);
   return seed;
 }
