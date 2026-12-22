@@ -45,9 +45,10 @@ export function parseTree(text) {
 }
 
 export function parseResources(text) {
+  const lines = String(text || '').split(/\r?\n/);
   const map = new Map();
-  for (const line of String(text || '').split(/\r?\n/)) {
-    const m = line.match(/^\s*resource\s+(0x[0-9a-fA-F]+)\s+(.*)$/);
+  for (let i = 0; i < lines.length; i++) {
+    const m = lines[i].match(/^\s*resource\s+(0x[0-9a-fA-F]+)\s+(.*)$/);
     if (!m) continue;
     const id = m[1].toLowerCase();
     const rest = m[2];
@@ -57,7 +58,17 @@ export function parseResources(text) {
     const name = nameM ? nameM[1].trim() : '';
     const typeM = body.match(/\bt=0x([0-9a-fA-F]+)/);
     const type = typeM ? parseInt(typeM[1], 16) : -1;
-    const q = body.match(/"((?:[^"\\]|\\.)*)"/);
+    let q = body.match(/"((?:[^"\\]|\\.)*)"/);
+    // Build-tools >= 30 print string values on the following line:
+    //   resource 0x7f... pkg:string/name: t=0x03 d=... (s=... r=0x00)
+    //     (string8) "value"
+    if (!q && type === 0x03) {
+      for (let j = i + 1; j < lines.length && j <= i + 3; j++) {
+        if (/^\s*(?:resource|spec resource|config)\b/.test(lines[j])) break;
+        const q2 = lines[j].match(/"((?:[^"\\]|\\.)*)"/);
+        if (q2) { q = q2; break; }
+      }
+    }
     map.set(id, { name, type, str: type === 0x03 && q ? q[1].replace(/\\(.)/g, '$1') : null, raw: body });
   }
   return map;

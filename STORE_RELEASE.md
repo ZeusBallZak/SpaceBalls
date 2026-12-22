@@ -193,11 +193,12 @@ The `apksigner` SHA-256 must match the signing certificate used for `assetlinks.
 
 ### 3e. Digital Asset Links (required for an immersive TWA to launch)
 
-> **Verify the fingerprint before submitting!** The fingerprint currently in `.well-known/assetlinks.json`
-> (`14:6D:E9:...:44:E5`) is the well-known Android *debug* keystore SHA-256 (a common placeholder). It
-> must be the SHA-256 of the **release keystore that signs `app-release-signed.apk`**
-> (`keytool -list -v -keystore android.keystore -alias android` or `bubblewrap.cmd fingerprint generateAssetLinks`).
-> Also check `signingKey.path` in `twa-manifest.json` (`C:\Users\User\source\SpaceBalls-quest-pwa\android.keystore`)
+> **Fingerprint check!** `.well-known/assetlinks.json` is set to the SHA-256 of the certificate that
+> signed ALPHA build 1 (version code 1):
+> `1E:53:FB:50:4C:BC:E0:F8:E5:0D:C8:48:9B:74:F6:CD:75:F1:D1:4F:A4:99:47:61:30:27:6A:D5:0D:61:54:54`
+> (CN=Edward Chyrek, OU=Engineering Dept, O=New Earth Games, C=AU). Every update must be signed with that
+> same keystore. Confirm with `apksigner.bat verify --print-certs app-release-signed.apk` /
+> `keytool -list -v -keystore android.keystore -alias android`; check `signingKey.path` in `twa-manifest.json`
 > points at the keystore on the build machine. A mismatched fingerprint blocks the immersive TWA from launching.
 
 ```powershell
@@ -320,9 +321,9 @@ adb logcat | Select-String -Pattern "TWA|assetlinks|WebXR|vr_shell|OpenXR|chromi
 
 | Symptom | Cause | Fix |
 | --- | --- | --- |
-| `TWA verification was unsuccessful!` / app never launches | `/.well-known/assetlinks.json` mismatch or not live. For an **immersive** PWA failed verification blocks launch entirely (a 2D PWA would show Custom Tabs UI instead). The browser fetches assetlinks on **every** launch. | Publish `.well-known/assetlinks.json` at the origin root with `"namespace": "android_app"`, `"package_name": "com.newearthgames.spaceballs"` and the **release keystore's** SHA-256 (the current value is the Android debug-key placeholder ? replace it). Compare with `apksigner verify --print-certs app-release-signed.apk`. Redeploy the site after editing. |
+| `TWA verification was unsuccessful!` / app never launches | `/.well-known/assetlinks.json` mismatch or not live. For an **immersive** PWA failed verification blocks launch entirely (a 2D PWA would show Custom Tabs UI instead). The browser fetches assetlinks on **every** launch. | Publish `.well-known/assetlinks.json` at the origin root with `"namespace": "android_app"`, `"package_name": "com.newearthgames.spaceballs"` and the **release keystore's** SHA-256 (currently `1E:53:FB:50:...:54:54`, the ALPHA build 1 signing certificate). Compare with `apksigner verify --print-certs app-release-signed.apk`. Redeploy the site after editing. |
 | App opens on the old landing page / never enters XR | The live Netlify site is still the old build (it served `src/landing.js` and the old `main.js` without auto-enter), or the APK points to an old URL. | Redeploy this repo to Netlify (`netlify.toml` stages only `dist/`), confirm `node scripts/store-release-check.mjs https://spaceballsballs.netlify.app/ com.newearthgames.spaceballs "<SHA-256>"` passes, then rebuild/reinstall. |
-| APK opens but closes/crashes after a few seconds before the game loads | The TWA launched in `immersive` app mode but no WebXR session started quickly enough (the old module-only auto-enter waited for the ES module graph and the live site may have been an older deploy). | Deploy this repo (v1.01-3) ? index.html now requests `immersive-ar` from the inline bootstrap during HTML parsing, before main.js loads. Confirm the live root contains `__sballsXrBoot` (`curl https://spaceballsballs.netlify.app/ | findstr __sballsXrBoot`) and the SW cache is `spaceballs-v1.01-3`. Check logcat for `TWA verification` / `cr_WebXRCustomTabActivity` (see next rows). |
+| APK opens but closes/crashes after a few seconds before the game loads | The TWA launched in `immersive` app mode but no WebXR session started quickly enough (the old module-only auto-enter waited for the ES module graph and the live site may have been an older deploy). | Deploy this repo (v1.01-4) ? index.html now requests `immersive-ar` from the inline bootstrap during HTML parsing, before main.js loads. Confirm the live root contains `__sballsXrBoot` (`curl https://spaceballsballs.netlify.app/ | findstr __sballsXrBoot`) and the SW cache is `spaceballs-v1.01-4`. Check logcat for `TWA verification` / `cr_WebXRCustomTabActivity` (see next rows). |
 | Gate says *"Ready for mixed reality. Tap Enter Mixed Reality to start."* inside the APK | The page did not detect the installed app (e.g. a sideloaded build where `getDigitalGoodsService` is undefined, or an older deployed `main.js`). | Deploy the current site: installed TWA is now detected via standalone display mode / `android-app://` referrer, not only Digital Goods. |
 | `SecurityError: The requested session requires user activation` | `requestSession` called from a normal browser tab without a tap, or from a non-TWA WebView/Custom Tab. | Open the HTTPS URL in Quest Browser to test (tap the button), or install the real Bubblewrap TWA. In immersive app mode the launch counts as user activation. |
 | Session starts then closes after ~5 ms; logcat shows `xrBeginSession` ? `RequestExitSession` / `cr_WebXRCustomTabActivity: finish!` | Known Quest Browser **v150** regression for immersive TWAs (reported Aug 2026; works on Browser 146 and 157). The gate shows *"The mixed-reality session closed right after starting. Update Meta Quest Browser?"*. | Update **Meta Quest Browser** (Settings ? Software Update) and/or Horizon OS to the latest version. Workaround on an affected build: roll back browser updates (`adb shell pm uninstall-system-updates com.oculus.browser`) or ship a 2D PWA with an in-app **Enter Mixed Reality** button. |
@@ -354,52 +355,94 @@ After a build is uploaded to Production and submitted, Meta's App Submission pag
 
 ### Upload validation: "The build you are trying to upload is not supported by our platform"
 
-This error appears when Meta's upload validator cannot recognise the APK as a Meta Horizon OS immersive
-build. For a Bubblewrap TWA the causes are manifest/Gradle entries that Bubblewrap's own template either
-omits or resets on every `bubblewrap update`:
+This is a generic Dashboard message for a file it cannot accept as a build for the app/platform. It is
+**not** a VRC manifest message. Verified against app `1541295329062888` with `ovr-platform-util 211.0.0`
+(`upload-quest-build --validate`, which calls Meta's server prevalidation without uploading):
 
-- `compileSdkVersion 32` / `targetSdkVersion 32` / `minSdkVersion 23` (must be 34 / 34 / 32) ? VRC.Quest.Packaging.1/4.
-- `<uses-feature android:name="android.hardware.vr.headtracking" android:required="false">` (Bubblewrap template) ? immersive apps need `required="true"` with version 1.
-- missing `<category android:name="com.oculus.intent.category.VR"/>` in the LAUNCHER intent filter (the dashboard refuses APKs without it; Bubblewrap 1.24.1 adds it only when the project is regenerated with `isMetaQuest: true` + `horizonOSAppMode: "immersive"`).
-- missing `<meta-data android:name="horizonos.pwa.APP_MODE" android:value="immersive"/>` on LauncherActivity (the PWA app-mode marker).
-- missing `<meta-data android:name="com.oculus.supportedDevices" android:value="quest3|quest3s"/>` (Meta release-manifest requirement; Bubblewrap does not add it) ? "not supported by our platform" is what the validator says when it finds no supported Meta device/platform declarations.
-- missing network security configuration (`android:networkSecurityConfig="@xml/network_security_config"` ? VRC.Quest.Packaging.4).
-- missing `android:installLocation="auto"` on `<manifest>`, missing `android:excludeFromRecents="true"` on LauncherActivity, missing `com.oculus.ossplash.background="passthrough-contextual"` (VRC.Quest.Functional.14), or a stale `horizonOSAppMode` resValue (`2D`) in `app/build.gradle` that contradicts the manifest's `horizonos.pwa.APP_MODE`.
+- ALPHA build 1 (`1542285748963846`, version code 1) is the raw Bubblewrap APK (minSdk 23, targetSdk 32,
+  headtracking `required="false"`, no `supportedDevices`, no `networkSecurityConfig`). Re-validating it today
+  returns only the *Quest 1 is no longer supported* warning plus the duplicate-versionCode error - no platform
+  or manifest error. `horizonos.pwa.APP_MODE` resolves from `@string/horizonOSAppMode` to `immersive`.
+- A patched APK (all of the items below + versionCode 2) also passes prevalidation; the only error was the
+  test signing certificate differing from ALPHA build 1's signer.
 
-All of these are automated in this repo:
+For real problems the validator returns specific bullets (observed from Meta's server):
+- `An APK has already been uploaded with version code 1. Please update ... version code to 2 or higher ...`
+- `The APK is signed with a different certificate. Make sure that you use the same key store and key ...`
+- `The APK is signed with a different certificate ...` + `new package name ... must not change between versions`
+- `Android Target SDK version is 35, but should be 34 or lower (targetSdkVersion in AndroidManifest.xml).`
+- `The APK manifest for this uploaded PWA build contains IMMERSIVE app mode, but is missing the required launch category com.oculus.intent.category.VR ...`
+- `The APK manifest for this uploaded PWA build contains ANDROID_2D app mode, but is missing the required launch category com.oculus.intent.category.2D ...`
+- `APK is not signed with signature scheme v2. All APKs must be signed with v2 signature scheme.`
+
+So when the Dashboard shows the generic "not supported by our platform" message:
+
+1. **Upload `app-release-signed.apk`, not `app-release-bundle.aab`.** Meta Horizon Store only accepts APKs;
+   an Android App Bundle (.aab) is the usual cause of this generic validation failure. Confirm the file is a
+   real APK with `aapt dump badging app-release-signed.apk` (package `com.newearthgames.spaceballs`, not 0
+   bytes, not an HTML page/renamed ZIP), and that it is not `app-release-unsigned.apk`.
+2. **Upload it on the SpaceBalls app page** (App ID `1541295329062888`, platform **Meta Horizon Store**
+   / `ANDROID_6DOF`), channel ALPHA/BETA/RC. Do not use the RECON 2 app page (App ID `1147787581747000`).
+3. **Sign with the same keystore as ALPHA build 1** (certificate SHA-256 `1E:53:FB:50:...:54:54`). A new or
+   different keystore is rejected with the certificate-changed error; bump `versionCode` (`--bump`) every time.
+4. **Get Meta's exact reason** with the CLI validator on the build machine (does not upload):
+   ```powershell
+   # app secret from Dashboard -> app -> API, or user token from get-access-token
+   & "$env:APPDATA\metavr\tools\platform-utils\ovr-platform-util.exe" upload-quest-build `
+     --app-id 1541295329062888 --app-secret "<APP_SECRET>" --apk app-release-signed.apk `
+     --channel ALPHA --validate --output-format json
+   ```
+   JSON line `type=upload_error` lists the exact `error_types` and `errors`. If the tool is missing:
+   `metavr tools install platform-utils` (or `metavr store dist upload --app-id 1541295329062888 --channel ALPHA --apk app-release-signed.apk --notes "test"`,
+   which uses your `metavr auth login` session; uploads are drafts unless `--publish` is supplied).
+5. **If a specific manifest error is reported**, these fields are the Meta Store release requirements /
+   VRCs that Bubblewrap's template omits or resets on every `bubblewrap update`, and that
+   `scripts/patch-bubblewrap-project.mjs` fixes after `update` and before `build`:
+   - `compileSdkVersion 34` / `targetSdkVersion 34` / `minSdkVersion 32` (Bubblewrap template emits 32/32/23).
+   - `<uses-feature android:name="android.hardware.vr.headtracking" android:required="true" android:version="1">`
+     for immersive apps.
+   - LauncherActivity: `android:excludeFromRecents="true"`, `horizonos.pwa.APP_MODE="immersive"` (literal),
+     and `com.oculus.intent.category.VR` inside its MAIN/LAUNCHER intent filter; plus `resValue "string",
+     "horizonOSAppMode", 'immersive'` in `app/build.gradle` so the template's `@string/horizonOSAppMode` resolves
+     to immersive.
+   - `<manifest android:installLocation="auto">`, `android:networkSecurityConfig="@xml/network_security_config"`
+     (with `res/xml/network_security_config.xml`), `com.oculus.supportedDevices="quest3|quest3s"`,
+     `com.oculus.ossplash.background="passthrough-contextual"` (VRC.Quest.Functional.14), and
+     `com.oculus.permission.USE_SCENE` / `HAND_TRACKING`.
+   - `jcenter()` replaced with `mavenCentral()`; conflicting `allprojects { repositories }` block removed when
+     `settings.gradle` uses `FAIL_ON_PROJECT_REPOS`.
 
 ```powershell
 # 1) regenerate the Gradle project from twa-manifest.json (also pulls the live web manifest)
 bubblewrap.cmd update
-# 2) patch SDK 34/32/34, mavenCentral, installLocation=auto, headtracking, USE_SCENE/HAND_TRACKING, VR category,
-#    APP_MODE + horizonOSAppMode resValue, supportedDevices, ossplash passthrough loading, networkSecurityConfig;
-#    --bump increments versionCode
+# 2) patch the items above; --bump increments appVersionCode / versionCode (required for every upload)
 node scripts/patch-bubblewrap-project.mjs C:\Users\Edward David\source\SpaceBalls-quest-pwa --bump
-# 3) build and sign
+# 3) build and sign with the SAME keystore as build 1
 $env:BUBBLEWRAP_KEYSTORE_PASSWORD="<pw>"; $env:BUBBLEWRAP_KEY_PASSWORD="<pw>"
 bubblewrap.cmd build
-# 4) verify the APK before uploading (aapt + apksigner; auto-finds ~/.bubblewrap build-tools)
+# 4) verify the APK before uploading (aapt + apksigner; auto-finds ~/.bubblewrap or ANDROID_HOME build-tools)
 node scripts/check-apk.mjs app-release-signed.apk
 ```
 
 > **Do not use `bubblewrap validate` for the Store build.** That legacy command only runs Google
-> PageSpeed Insights/Lighthouse on a URL (`bubblewrap.cmd validate https://spaceballsballs.netlify.app/` ?
+> PageSpeed Insights/Lighthouse on a URL (`bubblewrap.cmd validate https://spaceballsballs.netlify.app/` -
 > the URL must be a positional argument with `https://`; `--url`, a bare domain or a missing argument gives
 > `Invalid URL`). It does not inspect the APK, needs the PSI API (frequently returns HTTP 429), and is not
-> required for packaging or the Meta upload validator. Use `check-apk.mjs` and `scripts/store-release-check.mjs` instead.
+> required for packaging or the Meta upload validator. Use `ovr-platform-util upload-quest-build --validate` +
+> `check-apk.mjs` and `scripts/store-release-check.mjs` instead.
 
-`check-apk.mjs` parses `aapt dump xmltree` + `aapt dump --values resources` and prints PASS/FAIL for: package
-`com.newearthgames.spaceballs`, versionCode, minSdk 32, targetSdk 34, 64-bit compatible, APK < 1 GB,
-`installLocation="auto"`, `headtracking required=true version=1`, `USE_SCENE` + `HAND_TRACKING`,
-`networkSecurityConfig` -> `@xml/network_security_config`, `supportedDevices` (quest3 + quest3s),
-`ossplash.background = passthrough-contextual`, LauncherActivity `excludeFromRecents="true"`,
-`horizonos.pwa.APP_MODE=immersive` (literal or resolved from `@string/horizonOSAppMode`), VR category in the
-LauncherActivity MAIN/LAUNCHER filter, non-debuggable, APK Signature Scheme v2, and that the signing
-certificate SHA-256 matches `.well-known/assetlinks.json`.
-It also flags the Android debug keystore fingerprint (`14:6D:E9:83:C5:73:06:50...`) - the placeholder
-currently in `.well-known/assetlinks.json` - so sign with your real release keystore and publish its
-SHA-256 there. Upload only when it reports `0 failed`. The numeric `applicationId` in `twa-manifest.json`
-is required for IAP; set it before Store/IAP work and confirm the app page platform is **Meta Horizon Store**.
+`check-apk.mjs` parses `aapt dump xmltree` + `aapt dump --values resources` (including string values printed
+on the following `(string8)` line) and prints PASS/FAIL for: package `com.newearthgames.spaceballs`, versionCode,
+minSdk 32, targetSdk 34, 64-bit compatible, APK < 1 GB, `installLocation="auto"`,
+`headtracking required=true version=1`, `USE_SCENE` + `HAND_TRACKING`, `networkSecurityConfig` ->
+`@xml/network_security_config`, `supportedDevices` (quest3 + quest3s), `ossplash.background =
+passthrough-contextual`, LauncherActivity `excludeFromRecents="true"`, `horizonos.pwa.APP_MODE=immersive`
+(literal or resolved from `@string/horizonOSAppMode`), VR category in the LauncherActivity MAIN/LAUNCHER
+filter, non-debuggable, APK Signature Scheme v2, and that the signing certificate SHA-256 matches
+`.well-known/assetlinks.json`. Upload only when it reports `0 failed` (or all remaining FAILs are addressed).
+The numeric `applicationId` in `twa-manifest.json` is required for IAP; set it before Store/IAP work and
+confirm the app page platform is **Meta Horizon Store**.
+
 
 Sources: Meta - *Getting Started with WebXR PWAs* (<https://developers.meta.com/vr/documentation/web/pwa-webxr/>); Meta - *Package a PWA* (<https://developers.meta.com/vr/documentation/web/pwa-packaging/>); Meta - *Application Manifests for Release Builds* (<https://developers.meta.com/vr/resources/publish-mobile-manifest/>); Meta - *Android Manifest Settings* (<https://developers.meta.com/vr/documentation/native/android/mobile-native-manifest/>); Meta - *Passthrough Loading Screen* (<https://developers.meta.com/vr/documentation/native/android/mobile-passthrough-loading-screens/>); Meta - *VRC guidelines* (<https://developers.meta.com/vr/resources/publish-quest-req/>); Meta - *In-app purchases in WebXR PWAs* (Digital Goods only for store-installed PWAs incl. ALPHA/BETA, <https://developers.meta.com/vr/documentation/web/ps-iap/>); Meta community - *Browser version 150 breaks WebXR Immersive PWA* (<https://communityforums.atmeta.com/discussions/Questions_Discussions/browser-version-150-breaks-webxr-immersive-pwa/1381028>); real-Quest 3 test on Quest Browser 157 (<https://github.com/VisIVOLab/VisIVOVisualAnalytics/issues/254>); Meta agentic-tools *hz-store-pwa* (SKILL.md + references/app-modes.md, bubblewrap-packaging.md, troubleshooting.md) (<https://github.com/meta-quest/agentic-tools/tree/main/skills/hz-store-pwa>); web.dev TWA detection (`document.referrer` `android-app://`, `display-mode: standalone`).
 

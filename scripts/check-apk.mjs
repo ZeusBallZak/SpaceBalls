@@ -72,7 +72,19 @@ const isWin = process.platform === 'win32';
 const aapt = path.join(bt, isWin ? 'aapt.exe' : 'aapt');
 const apksigner = path.join(bt, isWin ? 'apksigner.bat' : 'apksigner');
 function run(cmd, a) {
-  const r = spawnSync(cmd, a, { encoding: 'utf8', shell: isWin && cmd.endsWith('.bat'), maxBuffer: 32 * 1024 * 1024 });
+  if (isWin && /\.(bat|cmd)$/i.test(cmd)) {
+    // cmd.exe batches need a command line; pass quoted paths verbatim so
+    // directories with spaces (e.g. C:\Users\First Last\...) work.
+    const quote = (s) => (/[\s"&|<>^]/.test(String(s)) ? '"' + String(s).replace(/"/g, '\\"') + '"' : String(s));
+    const line = [cmd, ...a].map(quote).join(' ');
+    const r = spawnSync(process.env.ComSpec || 'cmd.exe', ['/d', '/s', '/c', '"' + line + '"'], {
+      encoding: 'utf8',
+      windowsVerbatimArguments: true,
+      maxBuffer: 32 * 1024 * 1024,
+    });
+    return { status: r.status, out: (r.stdout || '') + (r.stderr || ''), error: r.error };
+  }
+  const r = spawnSync(cmd, a, { encoding: 'utf8', maxBuffer: 32 * 1024 * 1024 });
   return { status: r.status, out: (r.stdout || '') + (r.stderr || ''), error: r.error };
 }
 

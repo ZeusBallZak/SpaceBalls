@@ -222,7 +222,8 @@ test('APK manifest parser reads aapt xmltree + resource dumps (string refs, bool
   const res = `    type 12 configCount=1 entryCount=1
       spec resource 0x7f0c0001 com.newearthgames.spaceballs:string/horizonOSAppMode: flags=0x00000000
       config (default):
-        resource 0x7f0c0001 com.newearthgames.spaceballs:string/horizonOSAppMode: t=0x03 d=0x00000012 (s=0x00000008) "immersive"
+        resource 0x7f0c0001 com.newearthgames.spaceballs:string/horizonOSAppMode: t=0x03 d=0x00000012 (s=0x00000008 r=0x00)
+          (string8) "immersive"
     type 13 configCount=1 entryCount=1
       spec resource 0x7f0d0000 com.newearthgames.spaceballs:xml/network_security_config: flags=0x00000000
       config (default):
@@ -255,7 +256,7 @@ test('APK manifest parser reads aapt xmltree + resource dumps (string refs, bool
 
 test('APK preflight script covers every Meta upload-validation requirement + npm scripts wired', () => {
   const src = read('scripts/check-apk.mjs');
-  for (const token of ['com.newearthgames.spaceballs', 'targetSdkVersion is 34', 'minSdk 29-34', '64-bit compatible', 'com.oculus.intent.category.VR', 'horizonos.pwa.APP_MODE', 'com.oculus.supportedDevices', 'android.hardware.vr.headtracking', 'USE_SCENE', 'HAND_TRACKING', 'networkSecurityConfig', 'network_security_config', 'excludeFromRecents', 'com.oculus.ossplash.background', 'passthrough-contextual', 'installLocation="auto"', 'debuggable', 'APK Signature Scheme v2', 'assetlinks.json', 'DEBUG keystore fingerprint', "'dump', '--values', 'resources'"]) {
+  for (const token of ['com.newearthgames.spaceballs', 'targetSdkVersion is 34', 'minSdk 29-34', '64-bit compatible', 'com.oculus.intent.category.VR', 'horizonos.pwa.APP_MODE', 'com.oculus.supportedDevices', 'android.hardware.vr.headtracking', 'USE_SCENE', 'HAND_TRACKING', 'networkSecurityConfig', 'network_security_config', 'excludeFromRecents', 'com.oculus.ossplash.background', 'passthrough-contextual', 'installLocation="auto"', 'debuggable', 'APK Signature Scheme v2', 'assetlinks.json', 'DEBUG keystore fingerprint', "'dump', '--values', 'resources'", 'windowsVerbatimArguments']) {
     assert.ok(src.includes(token), 'check-apk.mjs checks ' + token);
   }
   const pkg = JSON.parse(read('package.json'));
@@ -263,7 +264,7 @@ test('APK preflight script covers every Meta upload-validation requirement + npm
   assert.equal(pkg.scripts['bubblewrap:patch'], 'node scripts/patch-bubblewrap-project.mjs', 'npm run bubblewrap:patch wired');
   assert.ok(pkg.scripts.test.includes('node tests/apk-prep.test.mjs'), 'apk-prep test in npm test chain');
   const doc = read('STORE_RELEASE.md');
-  for (const t of ['patch-bubblewrap-project.mjs', 'check-apk.mjs', 'not supported by our platform', 'horizonos.pwa.APP_MODE', 'supportedDevices', 'network_security_config', 'excludeFromRecents', 'installLocation', 'ossplash', 'passthrough-contextual', 'resValue']) {
+  for (const t of ['patch-bubblewrap-project.mjs', 'check-apk.mjs', 'not supported by our platform', 'horizonos.pwa.APP_MODE', 'supportedDevices', 'network_security_config', 'excludeFromRecents', 'installLocation', 'ossplash', 'passthrough-contextual', 'resValue', 'upload-quest-build', '--validate']) {
     assert.ok(doc.includes(t), 'STORE_RELEASE.md documents ' + t);
   }
 });
