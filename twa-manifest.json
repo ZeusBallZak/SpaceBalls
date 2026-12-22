@@ -24,8 +24,8 @@
     "path": "C:\\Users\\User\\source\\SpaceBalls-quest-pwa\\android.keystore",
     "alias": "android"
   },
-  "appVersionName": "1.01",
-  "appVersionCode": 1,
+  "appVersionName": "2",
+  "appVersionCode": 2,
   "shortcuts": [],
   "generatorApp": "bubblewrap-cli",
   "webManifestUrl": "https://spaceballsballs.netlify.app/manifest.webmanifest",
@@ -52,5 +52,5 @@
   "fileHandlers": [],
   "launchHandlerClientMode": "",
   "displayOverride": [],
-  "appVersion": "1.01"
+  "appVersion": "2"
 }

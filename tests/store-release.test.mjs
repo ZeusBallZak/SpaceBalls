@@ -172,16 +172,16 @@ await test('Bubblewrap project in the repo is release-ready (immersive mode, SDK
   for (const fp of entry.target.sha256_cert_fingerprints) {
     assert.ok(/^([0-9A-F]{2}:){31}[0-9A-F]{2}$/.test(fp), 'SHA-256 fingerprint format: ' + fp);
   }
-  // Version 1.01 is consistent across every release file.
+  // Version 2 is consistent across every release file.
   const pkg = JSON.parse(read('package.json'));
-  assert.equal(pkg.version, '1.01', 'package.json version 1.01');
-  assert.equal(twa.appVersion, '1.01', 'twa-manifest appVersion 1.01');
-  assert.equal(twa.appVersionName, '1.01', 'twa-manifest appVersionName 1.01');
-  assert.ok(/versionName "1\.01"/.test(g), 'app/build.gradle versionName 1.01');
-  assert.ok(read('sw.js').includes("const CACHE_VERSION = 'v1.01-7';"), 'service worker cache version v1.01-7');
+  assert.equal(pkg.version, '2', 'package.json version 2');
+  assert.equal(twa.appVersion, '2', 'twa-manifest appVersion 2');
+  assert.equal(twa.appVersionName, '2', 'twa-manifest appVersionName 2');
+  assert.ok(/versionName "2"/.test(g), 'app/build.gradle versionName 2');
+  assert.ok(read('sw.js').includes("const CACHE_VERSION = 'v2-1';"), 'service worker cache version v2-1');
   assert.equal(twa.maskableIconUrl, 'https://spaceballsballs.netlify.app/icons/icon-512-maskable.png', 'twa maskable + monochrome icon URLs');
   assert.equal(twa.monochromeIconUrl, 'https://spaceballsballs.netlify.app/icons/icon-48-monochrome.png');
-  assert.ok(read('STORE_RELEASE.md').includes('version 1.01') && !read('STORE_RELEASE.md').includes('2.1.0'), 'release guide documents 1.01');
+  assert.ok(read('STORE_RELEASE.md').includes('version 2') && !read('STORE_RELEASE.md').includes('2.1.0'), 'release guide documents version 2');
   // Build cache must stay untracked; signing keys never committed.
   const gi = read('.gitignore');
   for (const e of ['.gradle/', 'app/build/', '*.keystore', '*.jks']) assert.ok(gi.split(/\r?\n/).includes(e), '.gitignore includes ' + e);
