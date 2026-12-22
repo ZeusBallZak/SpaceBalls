@@ -100,7 +100,7 @@ async function main() {
   try { manifest = JSON.parse(manRes.text); } catch (_) { manifest = null; }
   report(!!manifest, 'manifest is valid JSON');
   if (manifest) {
-    report(manifest.name === 'SpaceBalls' && manifest.short_name === 'SpaceBalls', 'manifest name/short_name = SpaceBalls');
+    report(manifest.name === 'Space Balls' && manifest.short_name === 'Space Balls', 'manifest name/short_name = Space Balls');
     report(manifest.display === 'standalone', 'manifest display = standalone');
     let start = null, scope = null;
     try { start = new URL(manifest.start_url || './', BASE + '/manifest.webmanifest'); } catch (_) {}

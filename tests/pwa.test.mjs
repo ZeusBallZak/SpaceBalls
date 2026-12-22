@@ -80,8 +80,8 @@ function pngAllOpaque(buf) {
 
 // ------------------------------------------------------- manifest + icons ---
 await test('manifest.webmanifest is a valid installable WebXR PWA manifest with 512px icons', () => {
-  assert.equal(manifest.name, 'SpaceBalls');
-  assert.equal(manifest.short_name, 'SpaceBalls');
+  assert.equal(manifest.name, 'Space Balls');
+  assert.equal(manifest.short_name, 'Space Balls');
   assert.equal(manifest.display, 'standalone');
   assert.ok(['./', '/'].includes(manifest.scope), 'scope resolves to the web root (relative or root-absolute)');
   assert.ok(['./', '/'].includes(manifest.start_url), 'start_url is the app root (direct mixed-reality launch)');

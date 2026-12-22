@@ -15,7 +15,7 @@ export const EXTENDED_CONFIG = [
   { key: 'moonpower', name: 'Moon Power', ammo: 3, cooldown: 0.95, desc: 'Cycles Crescent, Half and Full moons; hits turn planets into temporary wrecking-ball moons.' },
   { key: 'vacuum', name: 'Vacuum', ammo: 100, cooldown: 0.06, desc: 'Held first-person vacuum that sucks planets, ships, crystals and projectiles toward the nozzle.' },
   { key: 'frostspray', name: 'Frost Spray', ammo: 100, cooldown: 0.06, desc: '100 mist ticks coat planets and ships in sparkling frost for 20 s.' },
-  { key: 'boomerangmissiles', name: 'Boomerang Missiles', ammo: 4, cooldown: 0.55, desc: 'Homing missiles that hit, loop back to you, and refill a little ammo if caught before seeking again.' },
+  { key: 'boomerangmissiles', name: 'Boomerang Missiles', ammo: 3, cooldown: 0.55, desc: 'Homing missiles that hit, loop back to you, and refill a little ammo if caught before seeking again.' },
   { key: 'carouselmissiles', name: 'Carousel Missiles', ammo: 3, cooldown: 0.8, desc: 'Five tiny missiles in a spinning pentagon, each picking a different target.' },
   { key: 'frostthrower', name: 'Frostthrower', ammo: 100, cooldown: 0.06, desc: 'Cone of freezing mist that fills a frost meter and turns targets into shattering ice cubes.' },
   { key: 'hotpotato', name: 'Hot Potato', ammo: 3, cooldown: 0.6, desc: 'Three tossed potatoes that accelerate with bounces and burst into knockback mash on the third bounce.' },
