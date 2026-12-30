@@ -123,7 +123,7 @@ function runTimer(g, t) {
       const cx = Number.isFinite(d.x) ? d.x : 0;
       const cz = Number.isFinite(d.z) ? d.z : 0;
       fx(g, cx + g.rng.range(-0.1, 0.1), 1.1, cz + g.rng.range(-0.1, 0.1), 0.12, d.color || C.pink, 0.9, SHAPE.puff);
-      if (g.audio && typeof g.audio.ext === 'function') g.audio.ext('chomp', {});
+      if (g.audio && typeof g.audio.ext === 'function') g.audio.ext('chomp', {}, [cx, 1.1, cz]);
       break;
     }
     case 'dragonStrike': {
@@ -148,7 +148,7 @@ function runTimer(g, t) {
         explodeExt(g, pos, 2.4, 2, { color: C.fire, push: 2.4, particles: 28, size: 1.4 });
         target.extDragonHits = 0;
       }
-      if (g.audio && typeof g.audio.ext === 'function') g.audio.ext('dragonRoar', {});
+      if (g.audio && typeof g.audio.ext === 'function') g.audio.ext('dragonRoar', {}, pos);
       break;
     }
     default:
@@ -239,7 +239,7 @@ function champagneBurst(g, p, point) {
     push: 0.2, pop: 0.2, color: [0.86, 0.68, 0.36], style: 0, behavior: 'cork', damage: 0,
   });
   burst(g, point, C.cream, 22);
-  if (g.audio && typeof g.audio.ext === 'function') g.audio.ext('champagnePop', {});
+  if (g.audio && typeof g.audio.ext === 'function') g.audio.ext('champagnePop', {}, point);
 }
 function fizzBurst(g, p, point) {
   for (const q of g.planets) {
@@ -490,7 +490,7 @@ function linearHitTarget(g, p, t, kind, point) {
     if (kind === 'planet') pushPlanet(g, t, dir[0], Math.abs(dir[1]) + 0.35, dir[2], 1.6);
     else pushShipAway(g, t, dir[0], dir[2], 0.45);
     fx(g, point[0], point[1], point[2], 0.16, C.red, 0.9, SHAPE.star);
-    if (g.audio && typeof g.audio.ext === 'function') g.audio.ext('sneeze', {});
+    if (g.audio && typeof g.audio.ext === 'function') g.audio.ext('sneeze', {}, point);
     return 'remove';
   }
   if (sw === 'incendiary') {
@@ -540,7 +540,7 @@ function linearHitTarget(g, p, t, kind, point) {
       explodeExt(g, point, 2.4, 2, { color: C.fire, push: 2.6, particles: 28, size: 1.5 });
       t.extFistHits = 0;
     }
-    if (!destroyed && g.audio && typeof g.audio.ext === 'function') g.audio.ext('punch', {});
+    if (!destroyed && g.audio && typeof g.audio.ext === 'function') g.audio.ext('punch', {}, point);
     return 'remove';
   }
   if (sw === 'soap') {
@@ -565,7 +565,7 @@ function linearHitTarget(g, p, t, kind, point) {
       fx(g, pos[0], pos[1], pos[2], 0.3, C.white, 0.85, SHAPE.glow);
       burst(g, pos, C.ice, 22);
       damageTarget(g, t, kind, 3, pos, dir);
-      if (g.audio && typeof g.audio.ext === 'function') g.audio.ext('iceShatter', {});
+      if (g.audio && typeof g.audio.ext === 'function') g.audio.ext('iceShatter', {}, pos);
     }
     return 'remove';
   }
@@ -667,7 +667,7 @@ function updateLinear(g, p, dt, fy, time) {
           fx(g, p.x + (q.x - p.x) * k + Math.sin(i * 7 + time * 20) * 0.07, p.y + (q.y - p.y) * k + Math.cos(i * 5 + time * 17) * 0.07, p.z + (q.z - p.z) * k, 0.08, C.ice, 0.9, SHAPE.star, time * 4 + i);
         }
         damageTarget(g, q, 'planet', 1, [q.x, q.y, q.z], norm3(q.x - p.x, 0.2, q.z - p.z));
-        if (g.audio && typeof g.audio.ext === 'function') g.audio.ext('zap', {});
+          if (g.audio && typeof g.audio.ext === 'function') g.audio.ext('zap', {}, [q.x, q.y, q.z]);
       }
     }
     return true;
@@ -821,7 +821,7 @@ function updateSticky(g, p, dt, fy, time) {
         p.hitPoint = [p.x, p.y, p.z];
       }
       fx(g, p.x, p.y, p.z, 0.16, p.color, 0.9, SHAPE.glow);
-      if (p.behavior === 'magnetbomb' && g.audio && typeof g.audio.ext === 'function') g.audio.ext('magnet', {});
+      if (p.behavior === 'magnetbomb' && g.audio && typeof g.audio.ext === 'function') g.audio.ext('magnet', {}, [p.x, p.y, p.z]);
       return true;
     }
     p.x = nx; p.y = ny; p.z = nz;
@@ -914,7 +914,7 @@ function updateHoming(g, p, dt, fy, time) {
     if (d3 < 0.55) {
       fx(g, p.x, p.y, p.z, 0.2, p.color, 0.9, SHAPE.ring);
       if (p.behavior === 'boomerangMissile') {
-        if (g.audio && typeof g.audio.ext === 'function') g.audio.ext('catch', {});
+        if (g.audio && typeof g.audio.ext === 'function') g.audio.ext('catch', {}, [p.x, p.y, p.z]);
         if (!p.relaunched && p.life > 1.2) {
           p.relaunched = true;
           const nt = pickNewTarget(g, p, false);
@@ -998,7 +998,7 @@ function patternHitSimple(g, p, t, kind, point, time) {
   damageTarget(g, t, kind, p.damage ?? 1, point, dir);
   burst(g, point, p.color, 8);
   fx(g, point[0], point[1], point[2], 0.18, p.color2 || p.color, 0.9, SHAPE.star, p.seed + time * 3);
-  if (g.audio && typeof g.audio.ext === 'function') g.audio.ext('zap', {});
+  if (g.audio && typeof g.audio.ext === 'function') g.audio.ext('zap', {}, point);
 }
 function attachMoon(g, p, t) {
   const r = g.rng;
@@ -1113,7 +1113,7 @@ function updateDisc(g, p, dt, fy, time) {
     if (d3 < 0.55) {
       if (sw === 'frisbee') refundAmmo(g, p);
       fx(g, p.x, p.y, p.z, 0.24, p.color, 0.9, SHAPE.ring, time * 4);
-      if (g.audio && typeof g.audio.ext === 'function') g.audio.ext('catch', {});
+      if (g.audio && typeof g.audio.ext === 'function') g.audio.ext('catch', {}, [p.x, p.y, p.z]);
       return false;
     }
     const nx = p.x + (dx / d3) * speed * dt, ny = p.y + (dy / d3) * speed * dt, nz = p.z + (dz / d3) * speed * dt;
@@ -1170,7 +1170,7 @@ function updateRope(g, p, dt, fy, time) {
         p.state = 'reel'; p.reelAge = 0; p.reelFrom = [t.x, t.y, t.z];
         if (kind === 'planet') { t.vx = 0; t.vy = 0; t.vz = 0; }
         fx(g, p.x, p.y, p.z, 0.24, p.color2, 0.9, SHAPE.ring, time * 4);
-        if (g.audio && typeof g.audio.ext === 'function') g.audio.ext('ropeCatch', {});
+        if (g.audio && typeof g.audio.ext === 'function') g.audio.ext('ropeCatch', {}, [p.x, p.y, p.z]);
       } else {
         const sp = Math.min(p.speed, d3 / Math.max(dt, 1e-4));
         p.x += (dx / d3) * sp * dt; p.y += (dy / d3) * sp * dt; p.z += (dz / d3) * sp * dt;
@@ -1248,7 +1248,7 @@ function updateRope(g, p, dt, fy, time) {
         else pushShipAway(g, t, tx2, tz2, 1.4);
         fx(g, tx, ty, tz, 0.36, p.color, 0.9, SHAPE.star);
         burst(g, [tx, ty, tz], p.color, 14);
-        if (g.audio && typeof g.audio.ext === 'function') g.audio.ext('fling', {});
+        if (g.audio && typeof g.audio.ext === 'function') g.audio.ext('fling', {}, [tx, ty, tz]);
       } else {
         if (kind === 'planet') { t.vx = (pivot[0] - tx) * 2.4; t.vy = 0.5; t.vz = (pivot[2] - tz) * 2.4; }
         fx(g, tx, ty, tz, 0.24, p.color2, 0.85, SHAPE.ring);
@@ -1414,7 +1414,7 @@ function updatePattern(g, p, dt, fy, time) {
         else pushShipAway(g, hit.obj, p.dx, p.dz, 0.7);
         burst(g, [s.x, s.y, s.z], p.color2, 12);
         fx(g, s.x, s.y, s.z, 0.24, p.color2, 0.95, SHAPE.star, time * 6);
-        if (g.audio && typeof g.audio.ext === 'function') g.audio.ext('clack', {});
+        if (g.audio && typeof g.audio.ext === 'function') g.audio.ext('clack', {}, [s.x, s.y, s.z]);
         return false;
       }
       patternHitSimple(g, p, hit.obj, hit.kind, [s.x, s.y, s.z], time);

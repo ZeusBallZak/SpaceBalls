@@ -700,11 +700,11 @@ test('wiring: scene builds icicles/shards + beams + frozen bob, main passes free
   assert.ok(game.includes("misterfreeze: {\n    name: 'Mister Freeze',") || /misterfreeze:\s*\{\s*name: 'Mister Freeze'/.test(game), 'weapon definition');
   assert.ok(game.includes("{ type: 'misterfreeze', weight: 1 }"), 'powerup entry');
   assert.ok(game.includes("const palette = opts.ice ? FREEZE_ICE_PALETTE : opts.lime ? BUZZ_LIME_PALETTE : PLANET_TYPES[planet.type].palette;") && game.includes('if (this.explosions && !opts.ice)') && game.includes('if (this.debris && !opts.ice)'), 'icy planet destruction skips fireball + chunk debris');
-  assert.ok(game.includes("if (opts.ice && typeof this.audio.freezeShatter === 'function') this.audio.freezeShatter();"), 'icy ship destruction uses the shatter sound');
+  assert.ok(game.includes("if (opts.ice && typeof this.audio.freezeShatter === 'function') this.audio.freezeShatter(sp);"), 'icy ship destruction uses the shatter sound');
 
   const audio = read('src/audio.js');
   assert.ok(audio.includes("misterfreeze: 'audio/voice/misterfreeze.wav'"), 'voice line mapping');
-  assert.ok(audio.includes('misterfreeze() {') && audio.includes('freezeShatter() {'), 'synth methods');
+  assert.ok(audio.includes('misterfreeze() {') && audio.includes('freezeShatter(pos = null) {'), 'synth methods');
   const shaders = read('src/shaders.js');
   assert.ok(shaders.includes('export const ICE_VS') && shaders.includes('export const ICE_FS') && shaders.includes('export const FREEZE_BEAM_VS') && shaders.includes('export const FREEZE_BEAM_FS'));
 

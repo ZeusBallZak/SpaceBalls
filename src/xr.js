@@ -34,6 +34,7 @@ export class XRSessionController {
     this.aimRays = [];
     this.headPos = [0, 1.6, 0];
     this.headDir = [0, 0, -1];
+    this.headUp = [0, 1, 0];
     this.headQuat = [0, 0, 0, 1];
     this.hitCandidates = [];
     this.hasControllers = false;
@@ -212,6 +213,7 @@ export class XRSessionController {
     const o = tr.orientation;
     this.headQuat = [o.x, o.y, o.z, o.w];
     this.headDir = quatRotate(this.headQuat, [0, 0, -1]);
+    this.headUp = quatRotate(this.headQuat, [0, 1, 0]);
 
     this.rays.clear();
     this.pointerRays.length = 0;

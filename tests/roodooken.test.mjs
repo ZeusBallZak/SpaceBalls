@@ -604,12 +604,12 @@ test('scene renders Roodooken core + aura with the fireball shader; main passes 
   assert.ok(game.includes('onRoodookenHitPlanet') && game.includes('onRoodookenSplat') && game.includes('this.emitRoodookenTrails(dt)') && game.includes('this.updateRoodookenPushes(dt)'), 'wired callbacks + per-frame updates');
   assert.ok(game.includes('roodookenPushes: []'), 'planets track pending shoves');
   assert.ok(game.includes('ROODOUKEN_DAMAGE') && game.includes('ROODOUKEN_HITS_TO_EXPLODE') && game.includes('this.damagePlanet(planet, ROODOUKEN_DAMAGE, hitPoint, dir'), 'planet hits deal ROODOUKEN_DAMAGE through the HP system');
-  assert.ok(game.includes('if (!destroyed) this.pushPlanetFromPlayer(planet, [a.ox, a.oy, a.oz], dir);') && game.includes("if (destroyed && typeof this.audio.explode === 'function') this.audio.explode();"), 'non-lethal hits push 50 cm; lethal third hit explodes + plays explosion');
+  assert.ok(game.includes('if (!destroyed) this.pushPlanetFromPlayer(planet, [a.ox, a.oy, a.oz], dir);') && game.includes("if (destroyed && typeof this.audio.explode === 'function') this.audio.explode(hitPoint);"), 'non-lethal hits push 50 cm; lethal third hit explodes + plays explosion');
   assert.ok(game.includes('damage: ROODOUKEN_DAMAGE') && game.includes('hitsToExplode: ROODOUKEN_HITS_TO_EXPLODE'), 'weapon definition carries damage + hitsToExplode');
   const proj = read('src/projectiles.js');
   assert.ok(proj.includes('spawnRoodooken(') && proj.includes('updateRoodookens(') && proj.includes('this.roodookens'), 'projectile system');
   const audio = read('src/audio.js');
-  assert.ok(audio.includes('roodooken()') && audio.includes('roodookenHit()') && audio.includes("roodooken: 'audio/voice/roodooken.wav'"));
+  assert.ok(audio.includes('roodooken()') && audio.includes('roodookenHit(pos = null) {') && audio.includes("roodooken: 'audio/voice/roodooken.wav'"));
   const shaderCheck = read('tests/shader-check.html');
   assert.ok(shaderCheck.includes('ROODOUKEN_VS') && shaderCheck.includes('ROODOUKEN_FS') && shaderCheck.includes("check('roodooken-fireball'"));
   const readme = read('README.md');

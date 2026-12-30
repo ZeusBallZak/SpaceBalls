@@ -2734,8 +2734,9 @@ export class Game {
       }
     }
     if (this.audio) {
-      if (opts.ice && typeof this.audio.freezeShatter === 'function') this.audio.freezeShatter();
-      else this.audio.explode();
+      const sp = hitPoint || [ship.x, ship.y, ship.z];
+      if (opts.ice && typeof this.audio.freezeShatter === 'function') this.audio.freezeShatter(sp);
+      else this.audio.explode(sp);
     }
   }
 
@@ -2752,7 +2753,7 @@ export class Game {
     }
     const palette = PLANET_TYPES[planet.type].palette;
     if (this.effects) this.effects.spawnDust(hitPoint, palette, 0.7, this.rng);
-    if (this.audio && typeof this.audio.hit === 'function') this.audio.hit();
+    if (this.audio && typeof this.audio.hit === 'function') this.audio.hit(hitPoint);
     return false;
   }
 
@@ -2901,7 +2902,7 @@ export class Game {
     this.setWeapon(powerup.type);
     const pos = hitPoint || [powerup.x, powerup.y, powerup.z];
     if (this.effects) this.effects.spawnColorBurst(pos, def.color, 30, this.rng);
-    if (this.audio) this.audio.pickup();
+    if (this.audio) this.audio.pickup(pos);
     // Announcement event (hitscan or projectile pickup alike).
     this.collectedEvents.push(powerup.type);
     return powerup.type;
@@ -3172,7 +3173,7 @@ export class Game {
       const hp = [p.x, p.y + bobY, p.z];
       const dir = p.burnDir || [0, 0.15, 0.2];
       this.destroyPlanet(p, hp, dir, { fireballSize: 1.0 + p.radius * 1.7, power: 1.15 });
-      if (this.audio) this.audio.explode();
+      if (this.audio) this.audio.explode(hp);
     }
 
     // annihilator spacetime ripple: expand the front, expire when done
@@ -3436,7 +3437,7 @@ export class Game {
             fireballSize: 1.25,
             power: 1.3,
           });
-          if (destroyed && this.audio) this.audio.explode();
+          if (destroyed && this.audio) this.audio.explode(hitPoint);
           return;
         }
         if (proj.kind === 'comet') {
@@ -3447,7 +3448,7 @@ export class Game {
             fireballSize: 1.3,
             power: 1.35,
           });
-          if (destroyed && this.audio) this.audio.explode();
+          if (destroyed && this.audio) this.audio.explode(hitPoint);
           if (this.effects && typeof this.effects.spawnColorBurst === 'function') {
             this.effects.spawnColorBurst(hitPoint, proj.color || [0.62, 0.86, 1.0], 22, this.rng);
           }
@@ -3462,7 +3463,7 @@ export class Game {
             fireballSize: 1.15,
             power: 1.25,
           });
-          if (destroyed && this.audio) this.audio.explode();
+          if (destroyed && this.audio) this.audio.explode(hitPoint);
           return;
         }
         if (proj.kind === 'flame') {
@@ -3484,7 +3485,7 @@ export class Game {
           fireballSize: proj.kind === 'missile' ? 1.2 : undefined,
           power: proj.kind === 'missile' ? 1.2 : 1.0,
         });
-        if (destroyed && this.audio) this.audio.explode();
+        if (destroyed && this.audio) this.audio.explode(hitPoint);
         if (proj.kind === 'missile' && this.smoke) {
           // a few extra puffs where the missile detonates
           for (let i = 0; i < 3; i++) {
@@ -3566,21 +3567,23 @@ export class Game {
       // doughy bounce sound only. They never damage, destroy or score anything.
       onBasketballBounce: (ball, kind, target, impactSpeed) => {
         if (!this.audio) return;
+        const bp = ball && Number.isFinite(ball.x) ? [ball.x, ball.y, ball.z]
+          : (target && Number.isFinite(target.x) ? [target.x, target.y, target.z] : null);
         if (ball && ball.kind === 'dumpling') {
-          if (typeof this.audio.dumplingBounce === 'function') this.audio.dumplingBounce(kind, impactSpeed);
-          else if (typeof this.audio.basketball === 'function') this.audio.basketball(kind, impactSpeed);
-          else if (typeof this.audio.hit === 'function') this.audio.hit();
+          if (typeof this.audio.dumplingBounce === 'function') this.audio.dumplingBounce(kind, impactSpeed, bp);
+          else if (typeof this.audio.basketball === 'function') this.audio.basketball(kind, impactSpeed, bp);
+          else if (typeof this.audio.hit === 'function') this.audio.hit(bp);
         } else if (typeof this.audio.basketball === 'function') {
-          this.audio.basketball(kind, impactSpeed);
+          this.audio.basketball(kind, impactSpeed, bp);
         } else if (typeof this.audio.hit === 'function') {
-          this.audio.hit();
+          this.audio.hit(bp);
         }
       },
       // Mushroom hits a planet: stick to the surface and grow a colony of red
       // toadstools spreading outward all around the planet from the hit point.
       onMushroomHitPlanet: (m, planet, hitPoint, dir) => {
         this.plantMushroom(planet, hitPoint, dir);
-        if (this.audio && typeof this.audio.mushroom === 'function') this.audio.mushroom('pop');
+    if (this.audio && typeof this.audio.mushroom === 'function') this.audio.mushroom('pop', hitPoint);
       },
       // Mushroom splats harmlessly on a spaceship / floor / timeout / expiry.
       onMushroomSplat: (m, pos) => {
@@ -3605,7 +3608,7 @@ export class Game {
         if (kind === 'planet') {
           // damagePlanet() plays the impact tick itself; add the explosion on a kill
           const destroyed = this.damagePlanet(target, BOOMERANG_DAMAGE, hitPoint, dir);
-          if (destroyed && this.audio) this.audio.explode();
+          if (destroyed && this.audio) this.audio.explode(hitPoint);
         } else if (kind === 'ship') {
           // destroyShip plays its own explosion sound + blocky debris
           this.destroyShip(target, hitPoint, dir, { power: 1.05 });
@@ -3616,12 +3619,12 @@ export class Game {
         if (this.effects && typeof this.effects.spawnColorBurst === 'function') {
           this.effects.spawnColorBurst(pos, BOOMERANG_COLOR, 10, this.rng);
         }
-        if (this.audio && typeof this.audio.boomerangCatch === 'function') this.audio.boomerangCatch();
+        if (this.audio && typeof this.audio.boomerangCatch === 'function') this.audio.boomerangCatch(pos);
       },
       // Boomerang hit the real floor: harmless wooden clatter, flight over.
       onBoomerangSplat: (boomerang, pos, kind) => {
-        if (this.audio && typeof this.audio.hit === 'function') this.audio.hit();
-      },
+      if (this.audio && typeof this.audio.hit === 'function') this.audio.hit(pos);
+    },
       // Roodooken fireball hit a planet: deal 1 damage and shove it 50 cm away
       // from the player. A full-HP planet (3 HP) explodes on the third hit.
       onRoodookenHitPlanet: (a, planet, hitPoint, dir) => {
@@ -3635,17 +3638,17 @@ export class Game {
           this.effects.spawnColorBurst(hitPoint, [1.0, 1.0, 1.0], 12, this.rng);
         }
         if (this.audio) {
-          if (typeof this.audio.roodookenHit === 'function') this.audio.roodookenHit();
-          if (destroyed && typeof this.audio.explode === 'function') this.audio.explode();
+          if (typeof this.audio.roodookenHit === 'function') this.audio.roodookenHit(hitPoint);
+        if (destroyed && typeof this.audio.explode === 'function') this.audio.explode(hitPoint);
         }
       },
       // Roodooken splashed harmlessly on a spaceship / the floor / timeout.
       onRoodookenSplat: (a, pos, hitKind) => {
-        if (this.effects && typeof this.effects.spawnColorBurst === 'function') {
-          this.effects.spawnColorBurst(pos, ROODOUKEN_COLOR, 10, this.rng);
-        }
-        if (this.audio && typeof this.audio.hit === 'function') this.audio.hit();
-      },
+      if (this.effects && typeof this.effects.spawnColorBurst === 'function') {
+        this.effects.spawnColorBurst(pos, ROODOUKEN_COLOR, 10, this.rng);
+      }
+      if (this.audio && typeof this.audio.hit === 'function') this.audio.hit(pos);
+    },
       // "Come Over Here" spear-chain grabbed a planet or spaceship: freeze it
       // (overriding knockback/love/pushes) and play a chain clank.
       onComeOverHereGrab: (spear, target, targetKind, hitPoint) => {
@@ -3659,7 +3662,7 @@ export class Game {
         if (this.effects && typeof this.effects.spawnColorBurst === 'function') {
           this.effects.spawnColorBurst(hitPoint, COMEOVERHERE_COLOR, 14, this.rng);
         }
-        if (this.audio && typeof this.audio.comeoverhereGrab === 'function') this.audio.comeoverhereGrab();
+        if (this.audio && typeof this.audio.comeoverhereGrab === 'function') this.audio.comeoverhereGrab(hitPoint);
       },
       // Reeled all the way to the player: the grabbed planet / spaceship explodes.
       onComeOverHereImpact: (spear, target, targetKind) => {
@@ -3668,7 +3671,7 @@ export class Game {
         if (targetKind === 'planet') {
           if (this.planets.includes(target)) {
             this.destroyPlanet(target, pos, dir, { fireballSize: 1.35, power: 1.3 });
-            if (this.audio) this.audio.explode();
+        if (this.audio) this.audio.explode(pos);
           }
         } else if (targetKind === 'ship') {
           // destroyShip plays its own explosion sound + blocky debris
@@ -3704,13 +3707,13 @@ export class Game {
       onBeerShatter: (bottle, hitPoint, hitKind, normal, target, dir) => {
         this.spawnBeerShatter(hitPoint, normal, dir);
         if (this.audio) {
-          if (typeof this.audio.beerShatter === 'function') this.audio.beerShatter(hitKind);
-          else if (typeof this.audio.explode === 'function') this.audio.explode();
+          if (typeof this.audio.beerShatter === 'function') this.audio.beerShatter(hitKind, hitPoint);
+        else if (typeof this.audio.explode === 'function') this.audio.explode(hitPoint);
         }
         if (hitKind === 'planet' && target) {
           const d = dir || [bottle.dx, bottle.dy, bottle.dz];
           const destroyed = this.damagePlanet(target, BEER_DAMAGE, hitPoint, d);
-          if (destroyed && this.audio) this.audio.explode();
+          if (destroyed && this.audio) this.audio.explode(hitPoint);
         } else if (hitKind === 'ship' && target) {
           // destroyShip() plays its own explosion sound + blocky debris
           this.destroyShip(target, hitPoint, dir || [bottle.dx, bottle.dy, bottle.dz], { power: 1.15 });
@@ -3730,8 +3733,8 @@ export class Game {
       // (including the 3rd/final bounce, right before the banana is deleted).
       onBananaBounce: (b, target, hitPoint, bounceCount) => {
         if (this.audio) {
-          if (typeof this.audio.boing === 'function') this.audio.boing(bounceCount);
-          else if (typeof this.audio.hit === 'function') this.audio.hit();
+          if (typeof this.audio.boing === 'function') this.audio.boing(bounceCount, hitPoint);
+        else if (typeof this.audio.hit === 'function') this.audio.hit(hitPoint);
         }
         if (this.effects && typeof this.effects.spawnColorBurst === 'function') {
           this.effects.spawnColorBurst(hitPoint, [1.0, 0.93, 0.3], 12 + bounceCount * 2, this.rng);
@@ -3748,11 +3751,11 @@ export class Game {
           this.effects.spawnExplosion(pos, [[1.0, 0.6, 0.25], [1.0, 0.85, 0.5]], this.rng);
         }
         if (this.smoke) {
-          for (let i = 0; i < 3; i++) {
-            this.smoke.spawn(pos[0] + this.rng.range(-0.05, 0.05), pos[1] + this.rng.range(-0.05, 0.05), pos[2] + this.rng.range(-0.05, 0.05), { size: 0.13 * MISSILE_TRAIL_SCALE, sizeEnd: 0.38 * MISSILE_TRAIL_SCALE, alpha: 0.42, life: 1.6 });
+        for (let i = 0; i < 3; i++) {
+          this.smoke.spawn(pos[0] + this.rng.range(-0.05, 0.05), pos[1] + this.rng.range(-0.05, 0.05), pos[2] + this.rng.range(-0.05, 0.05), { size: 0.13 * MISSILE_TRAIL_SCALE, sizeEnd: 0.38 * MISSILE_TRAIL_SCALE, alpha: 0.42, life: 1.6 });
           }
         }
-        if (this.audio) this.audio.explode();
+        if (this.audio) this.audio.explode(pos);
       },
       // Star Power Sun collided with a planet: the planet explodes instantly
       // (full PLANET_HP damage in one hit — debris, fireball, +100) while the
@@ -3763,7 +3766,7 @@ export class Game {
           power: 1.5,
           explosionScale: 1.35,
         });
-        if (destroyed && this.audio) this.audio.explode();
+        if (destroyed && this.audio) this.audio.explode(hitPoint);
         if (this.effects && typeof this.effects.spawnColorBurst === 'function') {
           this.effects.spawnColorBurst(hitPoint, sun.colors, 28, this.rng);
           this.effects.spawnColorBurst(hitPoint, sun.coreColor, 14, this.rng);
@@ -3941,7 +3944,7 @@ export class Game {
       const destroyed = this.damagePlanet(planet, 1, hp, d);
       if (this.audio) {
         this.audio.shoot();
-        if (destroyed) this.audio.explode();
+        if (destroyed) this.audio.explode(hp);
       }
       return { hit: true, destroyed, hp: planet.hp, hitPoint: hp, planet, t: hit.t, sourceId };
     }
@@ -4819,8 +4822,8 @@ export class Game {
       this.effects.spawnColorBurst(hitPoint, [0.16, 0.48, 0.2], 10, rng);
     }
     if (this.audio) {
-      if (typeof this.audio.watermelon === 'function') this.audio.watermelon();
-      else if (typeof this.audio.explode === 'function') this.audio.explode();
+      if (typeof this.audio.watermelon === 'function') this.audio.watermelon(hitPoint);
+        else if (typeof this.audio.explode === 'function') this.audio.explode(hitPoint);
     }
   }
 
@@ -4865,9 +4868,9 @@ export class Game {
         power: STICKY_BLAST_POWER,
         explosionScale: STICKY_EXPLOSION_SCALE,
       });
-      if (this.audio) this.audio.explode();
-    } else {
-      this.destroyShip(target, hp, d, {
+      if (this.audio) this.audio.explode(hp);
+      } else {
+        this.destroyShip(target, hp, d, {
         power: STICKY_BLAST_POWER,
         fireballSize: SHIP_FIREBALL_SIZE * STICKY_EXPLOSION_SCALE,
         explosionScale: SHIP_EXPLOSION_SCALE * STICKY_EXPLOSION_SCALE,
@@ -7544,8 +7547,8 @@ export class Game {
       // destroyPlanet leaves the explosion sound to its caller; play the icy
       // crystalline shatter instead of the normal fireball explosion.
       if (this.audio) {
-        if (typeof this.audio.freezeShatter === 'function') this.audio.freezeShatter();
-        else if (typeof this.audio.explode === 'function') this.audio.explode();
+        if (typeof this.audio.freezeShatter === 'function') this.audio.freezeShatter(pos);
+        else if (typeof this.audio.explode === 'function') this.audio.explode(pos);
       }
     } else {
       // destroyShip handles its own explosion / ice-shatter sound.
@@ -7915,7 +7918,7 @@ export class Game {
     if (s.targetKind === 'planet') {
       const fireballSize = 0.95 + (target.radius || 0.2) * 1.5;
       this.destroyPlanet(target, pos, dir, { lime: true, fireballSize, power: 1.2 });
-      if (this.audio && typeof this.audio.explode === 'function') this.audio.explode();
+      if (this.audio && typeof this.audio.explode === 'function') this.audio.explode(pos);
     } else {
       // destroyShip plays its own explosion sound.
       this.destroyShip(target, pos, dir, { lime: true, power: 1.2 });
@@ -8056,8 +8059,8 @@ export class Game {
       fireballSize: 1.35 + radius * 1.5,
       power: 1.65,
       explosionScale: 1.25,
-    });
-    if (this.audio && typeof this.audio.explode === 'function') this.audio.explode();
+        });
+        if (this.audio && typeof this.audio.explode === 'function') this.audio.explode(pos);
   }
 
   // Advances every active Roboto: side-entry pop-in at the player's left/right,
@@ -8797,7 +8800,7 @@ export class Game {
     }
     if (kind === 'planet') {
       this.destroyPlanet(target, pos, dir, { fireballSize: 1.35, power: 1.5, explosionScale: 1.15 });
-      if (this.audio) this.audio.explode();
+        if (this.audio) this.audio.explode(pos);
     } else {
       this.destroyShip(target, pos, dir, { power: 1.5 });
     }

@@ -720,7 +720,7 @@ test('wiring: Dumpling registration, makeover methods, geometry + shaders + scen
   assert.ok(game.includes('p.dumpling = createDumplingStyle(rng.range(0, 100));') && game.includes('s.dumpling = createDumplingStyle(rng.range(0, 100));'), 'makeover applies to every planet and spaceship');
   assert.ok(/dumpling:\s*\{\s*name: 'Dumpling'/.test(game) && /ammo: DUMPLING_AMMO/.test(game) && /duration: DUMPLING_DURATION/.test(game), 'weapon definition');
   assert.ok(game.includes("{ type: 'dumpling', weight: 1 }"), 'powerup entry');
-  assert.ok(game.includes("if (ball && ball.kind === 'dumpling')") && game.includes("if (typeof this.audio.dumplingBounce === 'function') this.audio.dumplingBounce(kind, impactSpeed);"), 'dumpling bounce sound branch');
+  assert.ok(game.includes("if (ball && ball.kind === 'dumpling')") && game.includes("if (typeof this.audio.dumplingBounce === 'function') this.audio.dumplingBounce(kind, impactSpeed, bp);"), 'dumpling bounce sound branch');
   assert.ok(game.includes("if (typeof this.audio.dumpling === 'function') this.audio.dumpling();"), 'dumpling throw sound');
 
   const proj = read('src/projectiles.js');
@@ -747,7 +747,7 @@ test('wiring: Dumpling registration, makeover methods, geometry + shaders + scen
   assert.ok(shaderCheck.includes('DUMPLING_VS') && shaderCheck.includes('DUMPLING_FS') && shaderCheck.includes("check('dumpling', DUMPLING_VS, DUMPLING_FS)"), 'shader-check compiles the dumpling shader');
 
   const audio = read('src/audio.js');
-  assert.ok(audio.includes("dumpling: 'audio/voice/dumpling.wav'") && audio.includes('dumpling() {') && audio.includes('dumplingBounce(kind = \'floor\', impact = 4) {'), 'voice line + throw/bounce synths');
+  assert.ok(audio.includes("dumpling: 'audio/voice/dumpling.wav'") && audio.includes('dumpling() {') && audio.includes('dumplingBounce(kind = \'floor\', impact = 4, pos = null) {'), 'voice line + throw/bounce synths');
   const loader = read('tests/loader.test.mjs');
   assert.ok(loader.includes('171 pre-calculated') && loader.includes('files.length, 171') && loader.includes('voiceBuffers.size, 156'), 'loader counts updated to 171 assets / 156 voice lines');
 

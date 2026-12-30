@@ -532,7 +532,7 @@ test('watermelon weapon wiring: game, projectiles, debris shader look, scene, ma
   assert.ok(gameSrc.includes('fireWatermelon(') && gameSrc.includes('this.projectiles.spawnWatermelon('), 'game launches watermelons');
   assert.ok(gameSrc.includes("proj.kind === 'watermelon'") && gameSrc.includes('PLANET_HP, hitPoint'), 'watermelon one-hit planet kill');
   assert.ok(gameSrc.includes('shatterWatermelon(') && gameSrc.includes('this.debris.shatter(melon, d'), 'watermelon bursts via DebrisSystem.shatter (same Voronoi physics)');
-  assert.ok(gameSrc.includes("this.audio.watermelon()"), 'plays the watermelon bursting sound');
+  assert.ok(gameSrc.includes("this.audio.watermelon(hitPoint)"), 'plays the watermelon bursting sound');
   assert.ok(gameSrc.includes('WATERMELON_PALETTE') && gameSrc.includes('WATERMELON_PATTERN = 14'));
   const projSrc = fs.readFileSync(path.join(root, 'src', 'projectiles.js'), 'utf8');
   assert.ok(projSrc.includes('spawnWatermelon(') && projSrc.includes('updateWatermelons('), 'ProjectileSystem handles watermelons');
@@ -546,7 +546,7 @@ test('watermelon weapon wiring: game, projectiles, debris shader look, scene, ma
   const shSrc = fs.readFileSync(path.join(root, 'src', 'shaders.js'), 'utf8');
   assert.ok(shSrc.includes('14: `if (pat == 14)') && shSrc.includes('if (uPattern == 14)'), 'shader has the rind + red flesh branches');
   const audioSrc = fs.readFileSync(path.join(root, 'src', 'audio.js'), 'utf8');
-  assert.ok(audioSrc.includes('WATERMELON_FILE') && audioSrc.includes('watermelon() {') && audioSrc.includes('loadWatermelon()'), 'audio sample loader/player wired');
+  assert.ok(audioSrc.includes('WATERMELON_FILE') && audioSrc.includes('watermelon(pos = null) {') && audioSrc.includes('loadWatermelon()'), 'audio sample loader/player wired');
 });
 
 (async () => {

@@ -286,6 +286,98 @@ export class AudioFx {
     this._preloadProgress = 0;
     this._preloadPromise = null;
     this._preloadResolve = null;
+    // 3D positional audio: AudioListener pose synced to the XR camera/head
+    // each frame + HRTF PannerNodes (inverse distance model) for world sounds.
+    this.spatialEnabled = true;
+    this.spatialRefDistance = 1.5; // metres: full volume inside this radius
+    this.spatialMaxDistance = 20;  // metres: sounds beyond this are silent
+    this.spatialRolloff = 1.15;    // inverse distance roll-off factor
+    this.listenerPos = [0, 0, 0];
+    this.listenerForward = [0, 0, -1];
+    this.listenerUp = [0, 1, 0];
+    this.listenerUpdates = 0;
+    this._spatialPanners = 0;
+  }
+
+  // ------------------------------------------------------------- 3D audio ----
+  // Updates the Web Audio listener from the current camera/head pose. Modern
+  // browsers expose AudioParam positionX/Y/Z + forwardX/Y/Z + upX/Y/Z; older
+  // implementations fall back to listener.setPosition/setOrientation.
+  updateListener(pos, forward, up) {
+    if (Array.isArray(pos) && pos.length >= 3) {
+      const x = Number(pos[0]), y = Number(pos[1]), z = Number(pos[2]);
+      if (Number.isFinite(x) && Number.isFinite(y) && Number.isFinite(z)) this.listenerPos = [x, y, z];
+    }
+    const readDir = (v, fallback) => {
+      if (!Array.isArray(v) || v.length < 3) return fallback;
+      const x = Number(v[0]), y = Number(v[1]), z = Number(v[2]);
+      if (!Number.isFinite(x) || !Number.isFinite(y) || !Number.isFinite(z)) return fallback;
+      const l = Math.hypot(x, y, z);
+      return l > 1e-6 ? [x / l, y / l, z / l] : fallback;
+    };
+    this.listenerForward = readDir(forward, this.listenerForward);
+    this.listenerUp = readDir(up, this.listenerUp);
+    this.listenerUpdates++;
+    this._applyListener();
+  }
+
+  _applyListener() {
+    const ctx = this.ctx;
+    if (!ctx || !ctx.listener) return;
+    const L = ctx.listener;
+    const p = this.listenerPos, f = this.listenerForward, u = this.listenerUp;
+    try {
+      if (L.positionX) {
+        L.positionX.value = p[0]; L.positionY.value = p[1]; L.positionZ.value = p[2];
+        if (L.forwardX) { L.forwardX.value = f[0]; L.forwardY.value = f[1]; L.forwardZ.value = f[2]; }
+        if (L.upX) { L.upX.value = u[0]; L.upY.value = u[1]; L.upZ.value = u[2]; }
+      } else if (typeof L.setPosition === 'function') {
+        L.setPosition(p[0], p[1], p[2]);
+        if (typeof L.setOrientation === 'function') L.setOrientation(f[0], f[1], f[2], u[0], u[1], u[2]);
+      }
+    } catch (_) {
+      /* ignore */
+    }
+  }
+
+  // Normalizes a world position ([x,y,z] or {x,y,z}) for spatial routing.
+  _normalizeSpatialPos(pos) {
+    if (!pos) return null;
+    let x, y, z;
+    if (Array.isArray(pos)) { x = pos[0]; y = pos[1]; z = pos[2]; }
+    else if (typeof pos === 'object') { x = pos.x; y = pos.y; z = pos.z; }
+    else return null;
+    if (!Number.isFinite(x) || !Number.isFinite(y) || !Number.isFinite(z)) return null;
+    return [x, y, z];
+  }
+
+  // Returns the destination node for a sound: the given bus directly for
+  // non-spatial sounds (no position / spatial disabled), or a fresh HRTF
+  // PannerNode (inverse distance model) connected to that bus for world sounds.
+  _spatialOut(pos, bus) {
+    const dest = bus || this.master;
+    const p = this._normalizeSpatialPos(pos);
+    if (!p || !this.spatialEnabled || !this.ctx || typeof this.ctx.createPanner !== 'function') return dest;
+    try {
+      const ctx = this.ctx;
+      const panner = ctx.createPanner();
+      panner.panningModel = 'HRTF';
+      panner.distanceModel = 'inverse';
+      panner.refDistance = this.spatialRefDistance;
+      panner.maxDistance = this.spatialMaxDistance;
+      panner.rolloffFactor = this.spatialRolloff;
+      if ('coneInnerAngle' in panner) { panner.coneInnerAngle = 360; panner.coneOuterAngle = 360; }
+      if (panner.positionX) {
+        panner.positionX.value = p[0]; panner.positionY.value = p[1]; panner.positionZ.value = p[2];
+      } else if (typeof panner.setPosition === 'function') {
+        panner.setPosition(p[0], p[1], p[2]);
+      }
+      panner.connect(dest);
+      this._spatialPanners++;
+      return panner;
+    } catch (_) {
+      return dest;
+    }
   }
 
   // Every pre-calculated audio asset file (voices, explosions, missile launch,
@@ -441,6 +533,7 @@ export class AudioFx {
         this.noiseBuffer = this.ctx.createBuffer(1, len, this.ctx.sampleRate);
         const data = this.noiseBuffer.getChannelData(0);
         for (let i = 0; i < len; i++) data[i] = Math.random() * 2 - 1;
+        this._applyListener();
       } catch (_) {
         this.ctx = null;
         return;
@@ -892,10 +985,11 @@ export class AudioFx {
   // Basketball bounce: rubbery "bomp" (low pitched thud + short leather slap).
   // `kind` tweaks the base pitch (floor / planet / ship / wall), `impact` the
   // bounce speed (louder for harder bounces).
-  basketball(kind = 'floor', impact = 4) {
+  basketball(kind = 'floor', impact = 4, pos = null) {
     if (!this.ctx || this.muted) return;
     try {
       const ctx = this.ctx;
+      const out = this._spatialOut(pos, this.master);
       const now = ctx.currentTime;
       const strength = Math.max(0.25, Math.min(1.15, (Number(impact) || 4) / 5));
       const base = kind === 'planet' ? 95 : kind === 'ship' ? 115 : 82;
@@ -909,7 +1003,7 @@ export class AudioFx {
       og.gain.exponentialRampToValueAtTime(0.5 * strength, now + 0.006);
       og.gain.exponentialRampToValueAtTime(0.0001, now + 0.17);
       osc.connect(og);
-      og.connect(this.master);
+      og.connect(out);
       osc.start(now);
       osc.stop(now + 0.18);
       if (this.noiseBuffer) {
@@ -926,7 +1020,7 @@ export class AudioFx {
         ng.gain.exponentialRampToValueAtTime(0.0001, now + 0.06);
         src.connect(bp);
         bp.connect(ng);
-        ng.connect(this.master);
+        ng.connect(out);
         src.start(now, Math.random() * 0.2, 0.08);
       }
     } catch (_) {
@@ -981,10 +1075,11 @@ export class AudioFx {
   // lower, rounder and quieter) — low falling sine + short low-passed puff.
   // `kind` tweaks the base pitch (floor / planet / ship / wall), `impact` the
   // bounce speed (louder for harder bounces).
-  dumplingBounce(kind = 'floor', impact = 4) {
+  dumplingBounce(kind = 'floor', impact = 4, pos = null) {
     if (!this.ctx || this.muted) return;
     try {
       const ctx = this.ctx;
+      const out = this._spatialOut(pos, this.master);
       const now = ctx.currentTime;
       const strength = Math.max(0.25, Math.min(1.15, (Number(impact) || 4) / 5));
       const base = kind === 'planet' ? 78 : kind === 'ship' ? 92 : 66;
@@ -998,7 +1093,7 @@ export class AudioFx {
       og.gain.exponentialRampToValueAtTime(0.42 * strength, now + 0.008);
       og.gain.exponentialRampToValueAtTime(0.0001, now + 0.2);
       osc.connect(og);
-      og.connect(this.master);
+      og.connect(out);
       osc.start(now);
       osc.stop(now + 0.21);
       if (this.noiseBuffer) {
@@ -1014,7 +1109,7 @@ export class AudioFx {
         ng.gain.exponentialRampToValueAtTime(0.0001, now + 0.1);
         src.connect(lp);
         lp.connect(ng);
-        ng.connect(this.master);
+        ng.connect(out);
         src.start(now, Math.random() * 0.2, 0.12);
       }
     } catch (_) {
@@ -1212,10 +1307,11 @@ export class AudioFx {
 
   // Mushroom throw ("fwoop" soft airy toss) and 'pop' (squishy bulb splat when
   // it lands on a planet / ship / floor).
-  mushroom(kind = 'throw') {
+  mushroom(kind = 'throw', pos = null) {
     if (!this.ctx || this.muted) return;
     try {
       const ctx = this.ctx;
+      const out = this._spatialOut(pos, this.master);
       const now = ctx.currentTime;
       if (kind === 'pop') {
         const osc = ctx.createOscillator();
@@ -1227,7 +1323,7 @@ export class AudioFx {
         g.gain.exponentialRampToValueAtTime(0.3, now + 0.006);
         g.gain.exponentialRampToValueAtTime(0.0001, now + 0.18);
         osc.connect(g);
-        g.connect(this.master);
+        g.connect(out);
         osc.start(now);
         osc.stop(now + 0.2);
         return;
@@ -1242,7 +1338,7 @@ export class AudioFx {
       g.gain.exponentialRampToValueAtTime(0.2, now + 0.02);
       g.gain.exponentialRampToValueAtTime(0.0001, now + 0.23);
       osc.connect(g);
-      g.connect(this.master);
+      g.connect(out);
       osc.start(now);
       osc.stop(now + 0.25);
       if (this.noiseBuffer) {
@@ -1259,7 +1355,7 @@ export class AudioFx {
         ng.gain.exponentialRampToValueAtTime(0.0001, now + 0.2);
         src.connect(bp);
         bp.connect(ng);
-        ng.connect(this.master);
+        ng.connect(out);
         src.start(now, Math.random() * 0.25, 0.21);
       }
     } catch (_) {
@@ -2135,10 +2231,11 @@ export class AudioFx {
 
   // Mister Freeze shatter: a frozen target bursting into ice shards — a bright
   // high-pass crack, a cascade of falling glassy tinkles and a low icy thump.
-  freezeShatter() {
+  freezeShatter(pos = null) {
     if (!this.ctx || this.muted) return;
     try {
       const ctx = this.ctx;
+      const out = this._spatialOut(pos, this.master);
       const now = ctx.currentTime;
       if (this.noiseBuffer) {
         const src = ctx.createBufferSource();
@@ -2153,7 +2250,7 @@ export class AudioFx {
         g.gain.exponentialRampToValueAtTime(0.0001, now + 0.34);
         src.connect(hp);
         hp.connect(g);
-        g.connect(this.master);
+        g.connect(out);
         src.start(now, Math.random() * 0.2, 0.36);
       }
       const notes = [2637, 3136, 2349, 3520, 2093, 2960, 1760];
@@ -2168,7 +2265,7 @@ export class AudioFx {
         og.gain.exponentialRampToValueAtTime(0.085, t + 0.004);
         og.gain.exponentialRampToValueAtTime(0.0001, t + 0.16);
         o.connect(og);
-        og.connect(this.master);
+        og.connect(out);
         o.start(t);
         o.stop(t + 0.18);
       }
@@ -2181,7 +2278,7 @@ export class AudioFx {
       tg.gain.exponentialRampToValueAtTime(0.18, now + 0.01);
       tg.gain.exponentialRampToValueAtTime(0.0001, now + 0.28);
       thump.connect(tg);
-      tg.connect(this.master);
+      tg.connect(out);
       thump.start(now);
       thump.stop(now + 0.3);
     } catch (_) {
@@ -2666,10 +2763,11 @@ export class AudioFx {
   }
 
   // Come Over Here grab: heavy chain clank + latch impact.
-  comeoverhereGrab() {
+  comeoverhereGrab(pos = null) {
     if (!this.ctx || this.muted) return;
     try {
       const ctx = this.ctx;
+      const out = this._spatialOut(pos, this.master);
       const now = ctx.currentTime;
       const oscs = [
         { type: 'square', f0: 320, f1: 170, peak: 0.07, stop: 0.16 },
@@ -2685,7 +2783,7 @@ export class AudioFx {
         g.gain.exponentialRampToValueAtTime(o.peak, now + 0.005);
         g.gain.exponentialRampToValueAtTime(0.0001, now + o.stop);
         osc.connect(g);
-        g.connect(this.master);
+        g.connect(out);
         osc.start(now);
         osc.stop(now + o.stop + 0.02);
       }
@@ -2701,7 +2799,7 @@ export class AudioFx {
         g.gain.exponentialRampToValueAtTime(0.0001, now + 0.18);
         src.connect(hp);
         hp.connect(g);
-        g.connect(this.master);
+        g.connect(out);
         src.start(now, Math.random() * 0.25, 0.2);
       }
     } catch (_) {
@@ -2807,10 +2905,11 @@ export class AudioFx {
   }
 
   // Roodooken impact: deep shove whomp + electric crackle.
-  roodookenHit() {
+  roodookenHit(pos = null) {
     if (!this.ctx || this.muted) return;
     try {
       const ctx = this.ctx;
+      const out = this._spatialOut(pos, this.master);
       const now = ctx.currentTime;
       const thud = ctx.createOscillator();
       thud.type = 'triangle';
@@ -2821,7 +2920,7 @@ export class AudioFx {
       tg.gain.exponentialRampToValueAtTime(0.22, now + 0.008);
       tg.gain.exponentialRampToValueAtTime(0.0001, now + 0.3);
       thud.connect(tg);
-      tg.connect(this.master);
+      tg.connect(out);
       thud.start(now);
       thud.stop(now + 0.32);
       if (this.noiseBuffer) {
@@ -2836,7 +2935,7 @@ export class AudioFx {
         g.gain.exponentialRampToValueAtTime(0.0001, now + 0.2);
         src.connect(hp);
         hp.connect(g);
-        g.connect(this.master);
+        g.connect(out);
         src.start(now, Math.random() * 0.25, 0.22);
       }
     } catch (_) {
@@ -3055,10 +3154,11 @@ export class AudioFx {
   }
 
   // Boomerang catch: a soft wooden "tok" plus a bright little caught-it chime.
-  boomerangCatch() {
+  boomerangCatch(pos = null) {
     if (!this.ctx || this.muted) return;
     try {
       const ctx = this.ctx;
+      const out = this._spatialOut(pos, this.master);
       const now = ctx.currentTime;
       const notes = [
         { f: 520, type: 'triangle', peak: 0.13, decay: 0.12 },
@@ -3073,7 +3173,7 @@ export class AudioFx {
         g.gain.exponentialRampToValueAtTime(n.peak, now + 0.005);
         g.gain.exponentialRampToValueAtTime(0.0001, now + n.decay);
         osc.connect(g);
-        g.connect(this.master);
+        g.connect(out);
         osc.start(now);
         osc.stop(now + n.decay + 0.02);
       }
@@ -3303,10 +3403,11 @@ export class AudioFx {
 
   // Beer Bottle shatter: glass smash (high-passed noise crack + ringing glass
   // partials) plus a wet beer splash and low impact thud.
-  beerShatter() {
+  beerShatter(kind = 'hit', pos = null) {
     if (!this.ctx || this.muted) return;
     try {
       const ctx = this.ctx;
+      const out = this._spatialOut(pos, this.master);
       const now = ctx.currentTime;
       // low impact thud
       const thud = ctx.createOscillator();
@@ -3318,7 +3419,7 @@ export class AudioFx {
       tg.gain.exponentialRampToValueAtTime(0.3, now + 0.004);
       tg.gain.exponentialRampToValueAtTime(0.0001, now + 0.22);
       thud.connect(tg);
-      tg.connect(this.master);
+      tg.connect(out);
       thud.start(now);
       thud.stop(now + 0.24);
       if (this.noiseBuffer) {
@@ -3334,7 +3435,7 @@ export class AudioFx {
         cg.gain.exponentialRampToValueAtTime(0.0001, now + 0.22);
         crack.connect(hp);
         hp.connect(cg);
-        cg.connect(this.master);
+        cg.connect(out);
         crack.start(now, Math.random() * 0.2, 0.24);
         // liquid splash
         const splash = ctx.createBufferSource();
@@ -3350,7 +3451,7 @@ export class AudioFx {
         sg.gain.exponentialRampToValueAtTime(0.0001, now + 0.46);
         splash.connect(bp);
         bp.connect(sg);
-        sg.connect(this.master);
+        sg.connect(out);
         splash.start(now + 0.015, Math.random() * 0.25, 0.46);
       }
       // ringing glass shards
@@ -3365,7 +3466,7 @@ export class AudioFx {
         g.gain.exponentialRampToValueAtTime(0.05 + Math.random() * 0.07, t0 + 0.004);
         g.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.09 + Math.random() * 0.18);
         osc.connect(g);
-        g.connect(this.master);
+        g.connect(out);
         osc.start(t0);
         osc.stop(t0 + 0.3);
       }
@@ -3376,10 +3477,11 @@ export class AudioFx {
 
   // Cartoon spring "boing" played at every banana bounce (bounce 1..3; each
   // successive bounce twangs a little higher).
-  boing(bounce = 1) {
+  boing(bounce = 1, pos = null) {
     if (!this.ctx || this.muted) return;
     try {
       const ctx = this.ctx;
+      const out = this._spatialOut(pos, this.master);
       const now = ctx.currentTime;
       const base = 260 + (Math.max(1, Math.min(3, bounce | 0)) - 1) * 70;
       // twangy spring: triangle wave whose pitch wobbles via a decaying LFO
@@ -3402,7 +3504,7 @@ export class AudioFx {
       g.gain.exponentialRampToValueAtTime(0.14, now + 0.18);
       g.gain.exponentialRampToValueAtTime(0.0001, now + 0.42);
       osc.connect(g);
-      g.connect(this.master);
+      g.connect(out);
       osc.start(now);
       osc.stop(now + 0.44);
       lfo.start(now);
@@ -3417,7 +3519,7 @@ export class AudioFx {
       g2.gain.exponentialRampToValueAtTime(0.1, now + 0.008);
       g2.gain.exponentialRampToValueAtTime(0.0001, now + 0.16);
       osc2.connect(g2);
-      g2.connect(this.master);
+      g2.connect(out);
       osc2.start(now);
       osc2.stop(now + 0.18);
     } catch (_) {
@@ -3426,10 +3528,11 @@ export class AudioFx {
   }
 
   // Rising chime when a weapon powerup is collected.
-  pickup() {
+  pickup(pos = null) {
     if (!this.ctx || this.muted) return;
     try {
       const ctx = this.ctx;
+      const out = this._spatialOut(pos, this.master);
       const now = ctx.currentTime;
       const notes = [659.25, 880, 1318.5];
       notes.forEach((f, i) => {
@@ -3442,7 +3545,7 @@ export class AudioFx {
         g.gain.exponentialRampToValueAtTime(0.2, t0 + 0.012);
         g.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.2);
         osc.connect(g);
-        g.connect(this.master);
+        g.connect(out);
         osc.start(t0);
         osc.stop(t0 + 0.22);
       });
@@ -4083,11 +4186,12 @@ export class AudioFx {
   // flesh burst, pulp gurgle, juice droplets) with a small random pitch shift
   // through WATERMELON_GAIN into the master bus. Falls back to a synthesized
   // wet splat/thump only if the WAV has not loaded.
-  watermelon() {
+  watermelon(pos = null) {
     if (!this.ctx || this.muted) return;
     if (this.watermelonBuffer) {
       try {
         const ctx = this.ctx;
+      const out = this._spatialOut(pos, this.master);
         if (ctx.state === 'suspended') ctx.resume().catch(() => {});
         const src = ctx.createBufferSource();
         src.buffer = this.watermelonBuffer;
@@ -4095,7 +4199,7 @@ export class AudioFx {
         const g = ctx.createGain();
         g.gain.value = WATERMELON_GAIN * (0.94 + Math.random() * 0.12);
         src.connect(g);
-        g.connect(this.master);
+        g.connect(out);
         src.start();
         return;
       } catch (_) {
@@ -4104,15 +4208,16 @@ export class AudioFx {
     }
     // Not loaded yet: retry the fetch for next time and use the synth fallback.
     this.loadWatermelon();
-    this.playSynthWatermelon();
+    this.playSynthWatermelon(pos);
   }
 
   // Synthesized watermelon burst fallback (low thunk + wet band-passed splat).
-  playSynthWatermelon() {
+  playSynthWatermelon(pos = null) {
     if (!this.ctx || this.muted) return;
     try {
       const ctx = this.ctx;
       const now = ctx.currentTime;
+      const out = this._spatialOut(pos, this.master);
       const osc = ctx.createOscillator();
       const og = ctx.createGain();
       osc.type = 'sine';
@@ -4122,7 +4227,7 @@ export class AudioFx {
       og.gain.exponentialRampToValueAtTime(0.5, now + 0.004);
       og.gain.exponentialRampToValueAtTime(0.0001, now + 0.16);
       osc.connect(og);
-      og.connect(this.master);
+      og.connect(out);
       osc.start(now);
       osc.stop(now + 0.18);
       if (this.noiseBuffer) {
@@ -4139,7 +4244,7 @@ export class AudioFx {
         ng.gain.exponentialRampToValueAtTime(0.0001, now + 0.25);
         src.connect(filter);
         filter.connect(ng);
-        ng.connect(this.master);
+        ng.connect(out);
         src.start(now, Math.random() * 0.15, 0.28);
       }
     } catch (_) {
@@ -4288,10 +4393,11 @@ export class AudioFx {
     }
   }
 
-  hit() {
+  hit(pos = null) {
     if (!this.ctx || this.muted) return;
     try {
       const ctx = this.ctx;
+      const out = this._spatialOut(pos, this.master);
       const now = ctx.currentTime;
       const osc = ctx.createOscillator();
       const g = ctx.createGain();
@@ -4302,7 +4408,7 @@ export class AudioFx {
       g.gain.exponentialRampToValueAtTime(0.16, now + 0.006);
       g.gain.exponentialRampToValueAtTime(0.0001, now + 0.11);
       osc.connect(g);
-      g.connect(this.master);
+      g.connect(out);
       osc.start(now);
       osc.stop(now + 0.12);
     } catch (_) {
@@ -4313,11 +4419,12 @@ export class AudioFx {
   // Plays one of the 4 pre-calculated fireball explosion effects at random
   // (with a slight random pitch shift so repeats sound different). Falls back
   // to a synthesized explosion only if the sample files are not loaded yet.
-  explode() {
+  explode(pos = null) {
     if (!this.ctx || this.muted) return;
     if (this.explosionBuffers.length > 0) {
       try {
         const ctx = this.ctx;
+      const out = this._spatialOut(pos, this.explosionGain || this.master);
         if (ctx.state === 'suspended') ctx.resume().catch(() => {});
         const buf = this.explosionBuffers[(Math.random() * this.explosionBuffers.length) | 0];
         const src = ctx.createBufferSource();
@@ -4326,24 +4433,24 @@ export class AudioFx {
         const g = ctx.createGain();
         g.gain.value = 1.0;
         src.connect(g);
-        g.connect(this.explosionGain || this.master);
+        g.connect(out);
         src.start();
         return;
       } catch (_) {
         /* fall through to the synthesized explosion */
       }
     }
-    this.playSynthExplosion();
+    this.playSynthExplosion(pos);
   }
 
   // Original fully-synthesized explosion used only as a load fallback. Routed
   // through the same (halved) explosion bus as the pre-calculated samples.
-  playSynthExplosion() {
+  playSynthExplosion(pos = null) {
     if (!this.ctx || this.muted) return;
     try {
       const ctx = this.ctx;
       const now = ctx.currentTime;
-      const out = this.explosionGain || this.master;
+      const out = this._spatialOut(pos, this.explosionGain || this.master);
 
       // low thump
       const osc = ctx.createOscillator();
@@ -4387,12 +4494,13 @@ export class AudioFx {
   // weapon keys hash to one of five recognizable families (zap, thump, chirp,
   // whoosh, chord) and the named events (goose honk, cat yowl, frog croak,
   // kaiju chomp, samurai slice, conga/hip-hop beats...) use tuned shapes.
-  ext(key, def) {
+  ext(key, def, pos = null) {
     if (!this.ctx || this.muted) return;
     try {
       const ctx = this.ctx;
       if (ctx.state === 'suspended') ctx.resume().catch(() => {});
       const now = ctx.currentTime;
+      const out = this._spatialOut(pos, this.master);
       const events = {
         honk: { f0: 430, f1: 300, dur: 0.28, type: 'sawtooth', peak: 0.15, noise: 0.04 },
         happyHonk: { f0: 520, f1: 780, dur: 0.22, type: 'square', peak: 0.11, noise: 0.02 },
@@ -4454,7 +4562,7 @@ export class AudioFx {
         g.gain.exponentialRampToValueAtTime(gainPeak, now + 0.008);
         g.gain.exponentialRampToValueAtTime(0.0001, now + dur);
         o.connect(g);
-        g.connect(this.master);
+        g.connect(out);
         o.start(now);
         o.stop(now + dur + 0.02);
       };
@@ -4473,7 +4581,7 @@ export class AudioFx {
         ng.gain.exponentialRampToValueAtTime(0.0001, now + Math.min(0.35, p.dur * 0.9));
         src.connect(hp);
         hp.connect(ng);
-        ng.connect(this.master);
+        ng.connect(out);
         src.start(now, Math.random() * 0.15, Math.min(0.35, p.dur * 0.9));
       }
     } catch (_) {

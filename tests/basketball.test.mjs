@@ -376,7 +376,7 @@ test('basketball wiring: game physics + callbacks, projectiles, shader look, sce
   const gameSrc = fs.readFileSync(path.join(root, 'src', 'game.js'), 'utf8');
   assert.ok(gameSrc.includes('fireBasketball(') && gameSrc.includes('this.projectiles.spawnBasketball('), 'game launches basketballs');
   assert.ok(gameSrc.includes('updatePlanetPhysics(') && gameSrc.includes('PLANET_FLOOR_RESTITUTION') && gameSrc.includes('PLANET_PLANET_RESTITUTION'), 'knocked planet bounce physics present');
-  assert.ok(gameSrc.includes('onBasketballBounce') && gameSrc.includes('this.audio.basketball(kind, impactSpeed)'), 'bounce callback plays rubber bounce sound');
+  assert.ok(gameSrc.includes('onBasketballBounce') && gameSrc.includes('this.audio.basketball(kind, impactSpeed, bp)'), 'bounce callback plays rubber bounce sound');
   assert.ok(gameSrc.includes('BASKETBALL_TYPE = 101') && gameSrc.includes('BASKETBALL_PATTERN = 15'));
   const projSrc = fs.readFileSync(path.join(root, 'src', 'projectiles.js'), 'utf8');
   assert.ok(projSrc.includes('spawnBasketball(') && projSrc.includes('updateBasketballs('), 'ProjectileSystem handles basketballs');
@@ -393,7 +393,7 @@ test('basketball wiring: game physics + callbacks, projectiles, shader look, sce
   const mainSrc = fs.readFileSync(path.join(root, 'src', 'main.js'), 'utf8');
   assert.equal(mainSrc.split('basketballs: game.projectiles.basketballs').length - 1, 2, 'both views receive the basketballs');
   const audioSrc = fs.readFileSync(path.join(root, 'src', 'audio.js'), 'utf8');
-  assert.ok(audioSrc.includes('basketball(kind = \'floor\', impact = 4) {'), 'AudioFx has a synthesized rubber bounce sound');
+  assert.ok(audioSrc.includes('basketball(kind = \'floor\', impact = 4, pos = null) {'), 'AudioFx has a synthesized rubber bounce sound');
   assert.ok(audioSrc.includes("basketball: 'audio/voice/basketball.wav'"), 'basketball voice line registered');
   assert.ok(fs.existsSync(path.join(root, 'audio', 'voice', 'basketball.wav')), 'basketball.wav voice line exists');
   const readme = fs.readFileSync(path.join(root, 'README.md'), 'utf8');

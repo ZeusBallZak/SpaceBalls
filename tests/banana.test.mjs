@@ -480,7 +480,7 @@ test('banana weapon + mesh + audio wiring in game, projectiles, geometry, scene,
   const gameSrc = fs.readFileSync(path.join(root, 'src', 'game.js'), 'utf8');
   assert.ok(gameSrc.includes('fireBanana(') && gameSrc.includes("this.projectiles.spawnBanana("), 'game fires banana projectiles');
   assert.ok(gameSrc.includes("proj.kind === 'banana'") && gameSrc.includes('PLANET_HP, hitPoint'), 'banana deals a full-HP one-hit planet kill');
-  assert.ok(gameSrc.includes('onBananaBounce') && gameSrc.includes('this.audio.boing(bounceCount)'), 'bounce callback plays boing');
+  assert.ok(gameSrc.includes('onBananaBounce') && gameSrc.includes('this.audio.boing(bounceCount, hitPoint)'), 'bounce callback plays boing');
   const projSrc = fs.readFileSync(path.join(root, 'src', 'projectiles.js'), 'utf8');
   assert.ok(projSrc.includes('spawnBanana(') && projSrc.includes('updateBananas(') && projSrc.includes('nextBananaTarget('), 'ProjectileSystem handles bananas');
   assert.ok(projSrc.includes('b.bounces >= b.maxBounces') && projSrc.includes('maxBounces: opts.maxBounces ?? 3'), 'deletes after 3 bounces');
@@ -497,7 +497,7 @@ test('banana weapon + mesh + audio wiring in game, projectiles, geometry, scene,
   const mainSrc = fs.readFileSync(path.join(root, 'src', 'main.js'), 'utf8');
   assert.equal(mainSrc.split('bananas: game.projectiles.bananas').length - 1, 2, 'both views receive the banana projectiles');
   const audioSrc = fs.readFileSync(path.join(root, 'src', 'audio.js'), 'utf8');
-  assert.ok(audioSrc.includes('boing(bounce = 1) {') && audioSrc.includes('banana() {'), 'AudioFx has synthesized boing and banana throw sounds');
+  assert.ok(audioSrc.includes('boing(bounce = 1, pos = null) {') && audioSrc.includes('banana() {'), 'AudioFx has synthesized boing and banana throw sounds');
 });
 
 console.log(`\n${passed} banana tests passed.`);

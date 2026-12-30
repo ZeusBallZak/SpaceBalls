@@ -1273,7 +1273,7 @@ The repository-side pieces are already in place:
 | `manifest.webmanifest` | Installable PWA manifest: `name`/`short_name` SpaceBalls, root `id`/`scope`/`start_url` (`/`), `display: standalone`, `orientation: landscape`, deep-space `#05030f` theme/background, `theme_color_dark: #000000`, `icons`: `icons/icon-192.png`, `icons/icon-512.png` (`any`), `icons/icon-512-maskable.png` (`maskable`) and `icons/icon-48-monochrome.png` (`monochrome`). |
 | `index.html` + `style.css` | Minimal mixed-reality shell: the compact **`#launch-gate`** (the only 2D screen: icon, SPACEBALLS title, `Mixed Reality - Meta Quest 3 / 3S`, status line, error box, **Enter Mixed Reality** retry button, privacy-policy link), an inline XR bootstrap script that requests `immersive-ar` during HTML parsing for installed TWA launches (Digital Goods service / standalone display mode / `android-app://` referrer; skipped when offline or insecure), the in-headset DOM-overlay HUD (`#xr-overlay`) and the hidden dormant desktop HUD. **All landing/intro page markup, styles and `src/landing.js` were removed**; the Desktop Preview / Leave preview buttons are gone. |
 | `icons/icon-*.png` | Published icons (192, 512 `any`, 512 `maskable`) rendered from the designer artwork `icons/Designer.png` (1254?1254, full-bleed, fully opaque RGBA PNGs; `Designer.png` stays in the repo as source art but is excluded from deployment). The 512 px icon also serves as the 512?512 store listing icon. `scripts/generate-icons.mjs` (`npm run icons`) is only a procedural fallback and refuses to overwrite existing icons unless `--force` is passed. |
-| `sw.js` | Service worker (`spaceballs-v7-3`): precaches the app shell (HTML/CSS/manifest/privacy + all four manifest icons + every `src/*.js`; no landing.js), purges older `spaceballs-*` caches on activate, `skipWaiting()` + `clients.claim()`. Navigations and shell files are **network-first** (a deploy is picked up immediately) with a cached `index.html` fallback offline; `audio/**` is **stale-while-revalidate**; `/api/`, `/tests/`, `/.well-known/` and `sw.js` are never intercepted. **Bump `CACHE_VERSION` on every deploy.** Registered best-effort on load from `src/main.js`. |
+| `sw.js` | Service worker (`spaceballs-v7-4`): precaches the app shell (HTML/CSS/manifest/privacy + all four manifest icons + every `src/*.js`; no landing.js), purges older `spaceballs-*` caches on activate, `skipWaiting()` + `clients.claim()`. Navigations and shell files are **network-first** (a deploy is picked up immediately) with a cached `index.html` fallback offline; `audio/**` is **stale-while-revalidate**; `/api/`, `/tests/`, `/.well-known/` and `sw.js` are never intercepted. **Bump `CACHE_VERSION` on every deploy.** Registered best-effort on load from `src/main.js`. |
 | `privacy.html` | Store-ready privacy policy linked from the launch gate: no accounts/ads/analytics, no personal data collected, passthrough camera/depth data processed on-device and never recorded or transmitted, on-device cache explanation, hosting logs, data deletion requests (public GitHub issue tracker), children, changes and contact sections. |
 | `src/main.js` | App modes `gate` / `xr` / `desktop` (dormant). **Direct mixed-reality launch**: installed TWA is detected from launch signals - `window.getDigitalGoodsService` (Meta WebXR PWA guide), `matchMedia('(display-mode: standalone)')` / `fullscreen`, or `document.referrer` starting with `android-app://` (covers the store WebXR PWA **and** adb-sideloaded signed APKs where Digital Goods may be absent) - and `launchIntoMR()` / `enterXR()` request `immersive-ar` immediately after page load with no feature-detection await and no tap. A store-installed PWA without standalone display mode is also detected via `window.getDigitalGoodsService` + confirmed `immersive-ar` support. A regular browser tab with XR support shows the gate with **Enter Mixed Reality** (tap = user activation); without XR it explains Meta Quest 3 / 3S is required. If a session closes within 2.5 s of starting, the gate shows the Quest Browser v150 instant-teardown hint. **Desktop preview disabled** (`DESKTOP_PREVIEW_ENABLED = false`, no preview buttons/listeners/params). **Offline notice** + automatic retry on `online`; friendly error copy with detail + `adb reverse` hint only on `localhost`/`127.0.0.1`; hidden-session pause via `visibilitychange`. |
 | `src/xr.js` | `XRSessionController` takes an `onVisibility` callback, registers `visibilitychange` on the session (removed on `end`) and reports `session.visibilityState`. `start()` first consumes a session pre-requested by the index.html inline bootstrap (`window.__sballsXrBoot`), then falls back to its own `requestSession('immersive-ar')` attempts. Cancels viewer/controller hit-test sources on session end and drops hit-test requests that resolve after their input source disappeared. |
@@ -4147,6 +4147,42 @@ then applied to `src/ext_shaders.js` and `src/ext_render.js`:
   `ext-makeover-looks`, `ext-screen-filters`), and `tests/extended-visuals.test.mjs` verifies the new
   SDF/noise/Worley/thin-film/halftone/VHS techniques, the 18 shape ids, the 17-float sprite layout and the
   README research notes.
+
+### 3D spatial audio (Web Audio HRTF)
+
+World-positioned sounds use the Web Audio 3D audio API while UI, announcer voice and weapon-shot
+sounds stay non-spatial (or at the player):
+
+- **Listener synced to the XR camera/head each frame** - `XRSessionController.updateFrame` derives
+  `headUp` from the viewer quaternion (`quatRotate(headQuat, [0, 1, 0])`) alongside `headPos` and
+  `headDir`; `onXRFrame` in `src/main.js` calls `audio.updateListener(ctrl.headPos, ctrl.headDir, ctrl.headUp)`
+  every animation frame (the desktop loop does the same with the desktop camera). `AudioFx.updateListener`
+  normalises the directions and writes `listener.positionX/Y/Z`, `forwardX/Y/Z` and `upX/Y/Z`
+  (with a `setPosition` / `setOrientation` fallback for older browsers). The pose is stored before the
+  `AudioContext` exists and applied when `unlock()` creates it.
+- **PannerNodes: HRTF + inverse distance model** - `AudioFx._spatialOut(pos, bus)` returns the bus
+  directly for non-spatial sounds, or creates a `PannerNode` with `panningModel = 'HRTF'`,
+  `distanceModel = 'inverse'`, `refDistance = 1.5 m`, `maxDistance = 20 m`, `rolloffFactor = 1.15`,
+  position set via `positionX/Y/Z` (or `setPosition`), connected to the bus. Methods accepting an
+  optional trailing world position `[x, y, z]` (or `{x, y, z}`): `explode(pos)` /
+  `playSynthExplosion(pos)` (routed through `explosionGain`), `pickup(pos)`, `hit(pos)`, `ext(key, def, pos)`,
+  `freezeShatter(pos)`, `beerShatter(kind, pos)`, `boing(bounce, pos)`, `basketball(kind, impact, pos)`,
+  `dumplingBounce(kind, impact, pos)`, `mushroom(kind, pos)`, `roodookenHit(pos)`,
+  `comeoverhereGrab(pos)`, `boomerangCatch(pos)`, `watermelon(pos)`.
+- **World-positioned callers** - planet/ship destruction (`destroyShip`, `damagePlanet` impacts,
+  projectile/fireball/boomerang/beer/banana/Roodooken/sun/Buzz/Roboto/Lightning kills),
+  `collectPowerup` (pickup pos), `damageTarget` in `extended.js` (destroyed target pos), and extended
+  weapon effects in `src/extended_update.js` / `src/extended_world.js` (chomps, dragon roar, drinks,
+  frost shatter, zap hits, magnet/rope/catch/fling/clack, jelly/bubble pops, frog croaks, meteor impact,
+  slot machine reels + jackpot, conga/hip-hop/ragtime/karaoke beats, companions, Kaiju/Samurai strikes,
+  quills, wormholes) now pass world positions to `audio.ext(key, {}, pos)`.
+- **Non-spatial by design** - `shoot()` and all weapon fire sounds (`extSound(g, wtype, def)` calls
+  `g.audio.ext(key, def)` with no position), voice lines (`playVoice` -> `voiceGain`), `missile()`,
+  `nuke()`, `nuclear()`, `dance()`/`sakura()`, room-wide Nuke/Annihilator/Imploder blasts and HUD sounds
+  connect straight to `master`, so they stay centred at the player.
+- **Tests** - `tests/spatial-audio.test.mjs` verifies listener AudioParam/legacy updates, HRTF/inverse
+  PannerNode routing for every positional helper, direct-to-master non-spatial routing, and the
+  XR/desktop + game/extended caller wiring.
 
 ### 6 metallic powerup crystal styles (load-time fix)
 

@@ -611,6 +611,8 @@ function initApp(gl) {
     app.xrLastTime = time;
     app.frameCount++;
     ctrl.updateFrame(frame, pose);
+    // 3D audio: keep the Web Audio listener locked to the XR camera/head pose.
+    audio.updateListener(ctrl.headPos, ctrl.headDir, ctrl.headUp);
 
     if (!app.roomMap) {
       app.floorY = ctrl.hasFloor ? 0 : ctrl.headPos[1] - 1.6;
@@ -1137,6 +1139,7 @@ function initApp(gl) {
     const invViewProj = m4invert(viewProj);
     const tSec = now / 1000;
     const ray = { origin: [eye[0], eye[1], eye[2]], dir };
+    audio.updateListener(ray.origin, dir, [0, 1, 0]);
 
     // Gamepad "A" button: cycle to the next weapon (testing shortcut).
     pollControllerWeaponCycle();

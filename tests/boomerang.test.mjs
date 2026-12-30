@@ -553,7 +553,7 @@ test('scene renders the 3D boomerang with spin/bank; main passes boomerangs in b
   const proj = read('src/projectiles.js');
   assert.ok(proj.includes('spawnBoomerang(') && proj.includes('updateBoomerangs(') && proj.includes('this.boomerangs'));
   const audio = read('src/audio.js');
-  assert.ok(audio.includes('boomerang()') && audio.includes('boomerangCatch()') && audio.includes("boomerang: 'audio/voice/boomerang.wav'"));
+  assert.ok(audio.includes('boomerang()') && audio.includes('boomerangCatch(pos = null) {') && audio.includes("boomerang: 'audio/voice/boomerang.wav'"));
   const shaderCheck = read('tests/shader-check.html');
   assert.ok(shaderCheck.includes('BOOMERANG_VS') && shaderCheck.includes('BOOMERANG_FS') && shaderCheck.includes("check('boomerang-spin'"));
   const readme = read('README.md');

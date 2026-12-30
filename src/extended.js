@@ -194,7 +194,7 @@ export function damageTarget(g, target, kind, dmg, hitPoint, dir, opts = {}) {
   if (kind === 'planet') {
     if (dmg <= 0) return false;
     const destroyed = g.damagePlanet(target, dmg, hitPoint, dir, opts);
-    if (destroyed && g.audio && typeof g.audio.explode === 'function') g.audio.explode();
+    if (destroyed && g.audio && typeof g.audio.explode === 'function') g.audio.explode(hitPoint || [target.x, target.y, target.z]);
     return destroyed;
   }
   if (dmg > 0) {

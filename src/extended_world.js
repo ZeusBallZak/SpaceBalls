@@ -108,7 +108,7 @@ function updateJelly(g, t, kind, dt, fy, time) {
     delete t.extJelly;
     fx(g, t.x, t.y, t.z, R * 1.9, j.color, 0.85, SHAPE.ring, time * 3);
     burst(g, [t.x, t.y, t.z], j.color, 16);
-    if (g.audio && typeof g.audio.ext === 'function') g.audio.ext('jellyPop', {});
+    if (g.audio && typeof g.audio.ext === 'function') g.audio.ext('jellyPop', {}, [t.x, t.y, t.z]);
   }
 }
 function updateBubbleTrap(g, t, kind, dt, fy, time) {
@@ -129,7 +129,7 @@ function updateBubbleTrap(g, t, kind, dt, fy, time) {
       const a = (i / 8) * TAU;
       fx(g, x + Math.cos(a) * R * 1.8, y + Math.sin(a) * R * 1.2, z + Math.sin(a * 2) * R * 0.5, 0.08, C.bubble, 0.85, SHAPE.star, a);
     }
-    if (g.audio && typeof g.audio.ext === 'function') g.audio.ext('bubblePop', {});
+    if (g.audio && typeof g.audio.ext === 'function') g.audio.ext('bubblePop', {}, [x, y, z]);
   }
 }
 function updateSulk(g, t, dt, time) {
@@ -641,7 +641,7 @@ function updateWeather(g, ext, dt, fy, time) {
     if (w.croakTimer <= 0) {
       w.croakTimer = rng.range(0.8, 1.6);
       const src = w.items[Math.floor(rng.next() * w.items.length)];
-      if (g.audio && typeof g.audio.ext === 'function') g.audio.ext('croak', {});
+        if (g.audio && typeof g.audio.ext === 'function') g.audio.ext('croak', {}, src ? [src.x, src.y, src.z] : null);
       if (src) fx(g, src.x, src.y + 0.12, src.z, 0.07, C.yellow, 0.7, SHAPE.ring, 0, 0.5);
     }
   }
@@ -837,7 +837,7 @@ function updateMeteorStrike(g, ext, dt, fy, time) {
           push: 0.7, pop: 0.3, color: [0.42, 0.34, 0.3], style: 0, behavior: 'rockshard', damage: 0,
         });
       }
-      if (g.audio && typeof g.audio.ext === 'function') g.audio.ext('meteorImpact', {});
+      if (g.audio && typeof g.audio.ext === 'function') g.audio.ext('meteorImpact', {}, [m.x, fy + 0.25, m.z]);
     }
     return;
   }
@@ -873,12 +873,12 @@ function updateSlotMachine(g, ext, dt, fy, time) {
       // each reel landing on 7 clicks with a little gold ring at the window
       fx(g, sm.x + (i - 1) * 0.21 * 0.72, sm.y + 0.66 * 0.72, sm.z, 0.2, C.gold, 0.9, SHAPE.ring, 0, 0.95);
       fx(g, sm.x + (i - 1) * 0.21 * 0.72, sm.y + 0.66 * 0.72, sm.z, 0.13, C.yellow, 0.65, SHAPE.glow);
-      if (g.audio && typeof g.audio.ext === 'function') g.audio.ext('clack', {});
+      if (g.audio && typeof g.audio.ext === 'function') g.audio.ext('clack', {}, [sm.x + (i - 1) * 0.21 * 0.72, sm.y + 0.66 * 0.72, sm.z]);
     }
   }
   if (!sm.paid && sm.age >= SLOT_MACHINE.payoutTime) {
     slotMachinePayout(g, sm);
-    if (g.audio && typeof g.audio.ext === 'function') g.audio.ext('slotWin', {});
+    if (g.audio && typeof g.audio.ext === 'function') g.audio.ext('slotWin', {}, [sm.x, sm.y + 0.85, sm.z]);
   }
   if (sm.paid) {
     const t = sm.age - SLOT_MACHINE.payoutTime;
@@ -949,7 +949,8 @@ function updateConga(g, ext, dt, time) {
   c.emit -= dt;
   if (c.emit <= 0) {
     c.emit = 0.45;
-    if (g.audio && typeof g.audio.ext === 'function') g.audio.ext('congaBeat', {});
+    const cy = sorted.length > 0 ? sorted[0].y : 1.2;
+    if (g.audio && typeof g.audio.ext === 'function') g.audio.ext('congaBeat', {}, [CONGA_CX, cy, CONGA_CZ]);
     for (let i = 0; i < 4; i++) fx(g, g.rng.range(-1.5, 1.5), 1.5 + i * 0.2, g.rng.range(-2.2, 0.6), 0.08, [C.gold, C.pink, C.lime, C.cyan][i], 0.8, SHAPE.note, i + time);
   }
 }
@@ -1021,7 +1022,7 @@ function updateBreakdance(g, ext, dt, fy, time) {
   if (b.beatTimer <= 0) {
     b.beatTimer = 0.46;
     ext.rings.push({ x: 0, y: fy + 0.03, z: -0.6, age: 0, duration: 0.7, color: C.pink, r0: 0.3, r1: 2.4 });
-    if (g.audio && typeof g.audio.ext === 'function') g.audio.ext('hiphopBeat', {});
+    if (g.audio && typeof g.audio.ext === 'function') g.audio.ext('hiphopBeat', {}, [0, fy + 0.8, -0.6]);
   }
 }
 function updateTalentShow(g, ext, dt, fy, time) {
@@ -1040,7 +1041,8 @@ function updateTalentShow(g, ext, dt, fy, time) {
   if (ts.timer <= 0 && g.planets.length > 0) {
     ts.timer = 2.2;
     ts.spotlightIndex = (ts.spotlightIndex + 1) % g.planets.length;
-    if (g.audio && typeof g.audio.ext === 'function') g.audio.ext('ragtime', {});
+        const sp = g.planets[ts.spotlightIndex];
+        if (g.audio && typeof g.audio.ext === 'function') g.audio.ext('ragtime', {}, sp ? [sp.x, sp.y, sp.z] : null);
   }
   // stage curtains
   for (let i = 0; i < 6; i++) {
@@ -1082,7 +1084,7 @@ function updateKaraoke(g, ext, dt, fy, time) {
   k.noteTimer -= dt;
   if (k.noteTimer <= 0) {
     k.noteTimer = 0.42;
-    if (g.audio && typeof g.audio.ext === 'function') g.audio.ext('synthPop', {});
+    if (g.audio && typeof g.audio.ext === 'function') g.audio.ext('synthPop', {}, [0, fy + 1.2, -0.8]);
     for (let i = 0; i < 3; i++) fx(g, g.rng.range(-1.8, 1.8), 1.1 + g.rng.range(0, 1.0), g.rng.range(-2.6, 0.6), 0.11, [C.pink, C.cyan, C.gold][i], 0.85, SHAPE.note, time * 2 + i);
   }
   for (const p of g.planets) {
@@ -1139,7 +1141,7 @@ function updateCompanions(g, ext, dt, fy, time, ctx) {
         if (d < 0.65) {
           const u = c.carrying; c.carrying = null;
           if (g.powerups.indexOf(u) >= 0) g.collectPowerup(u, [u.x, u.y, u.z]);
-          if (g.audio && typeof g.audio.ext === 'function') g.audio.ext('happyHonk', {});
+          if (g.audio && typeof g.audio.ext === 'function') g.audio.ext('happyHonk', {}, [c.x, c.y, c.z]);
         }
       } else {
         let target = null, kind = null, best = 9;
@@ -1152,13 +1154,13 @@ function updateCompanions(g, ext, dt, fy, time, ctx) {
             if (idx >= 0) g.powerups.splice(idx, 1);
             c.carrying = target;
             fx(g, c.x, c.y + 0.35, c.z, 0.2, C.gold, 0.85, SHAPE.star, time * 5);
-            if (g.audio && typeof g.audio.ext === 'function') g.audio.ext('pickupSteal', {});
+            if (g.audio && typeof g.audio.ext === 'function') g.audio.ext('pickupSteal', {}, [c.x, c.y, c.z]);
           }
         } else if (kind === 'ship') {
           const d = moveComp(c, target.x, target.z, c.speed * 1.15, dt);
           if (d < 1.3) {
             pushShipAway(g, target, (target.x - c.x) / (d || 1), (target.z - c.z) / (d || 1), 0.02);
-            if (c.honkTimer <= 0) { c.honkTimer = 1.2; c.barkPulse = 1; if (g.audio && typeof g.audio.ext === 'function') g.audio.ext('honk', {}); }
+            if (c.honkTimer <= 0) { c.honkTimer = 1.2; c.barkPulse = 1; if (g.audio && typeof g.audio.ext === 'function') g.audio.ext('honk', {}, [c.x, c.y, c.z]); }
           }
         } else {
           c.wander = (c.wander || 0) - dt;
@@ -1181,7 +1183,7 @@ function updateCompanions(g, ext, dt, fy, time, ctx) {
       }
       if (c.honkTimer <= 0) {
         c.honkTimer = 1.5; c.barkPulse = 1;
-        if (g.audio && typeof g.audio.ext === 'function') g.audio.ext('honk', {});
+        if (g.audio && typeof g.audio.ext === 'function') g.audio.ext('honk', {}, [c.x, c.y, c.z]);
         fx(g, c.x + Math.sin(c.yaw) * 0.2, c.y + 0.5, c.z + Math.cos(c.yaw) * 0.2, 0.12, C.yellow, 0.8, SHAPE.tri, c.yaw);
       }
     } else {
@@ -1207,7 +1209,7 @@ function updateCompanions(g, ext, dt, fy, time, ctx) {
           moveComp(c, ship.x, ship.z, c.speed, dt);
           if (bestS < 2.6 && c.honkTimer <= 0) {
             c.honkTimer = 1.7; c.barkPulse = 1;
-            if (g.audio && typeof g.audio.ext === 'function') g.audio.ext('yowl', {});
+            if (g.audio && typeof g.audio.ext === 'function') g.audio.ext('yowl', {}, [c.x, c.y, c.z]);
             pushShipAway(g, ship, (ship.x - c.x) / (bestS || 1), (ship.z - c.z) / (bestS || 1), 0.35);
             fx(g, c.x, c.y + 0.5, c.z, 0.16, C.pink, 0.8, SHAPE.star, time * 6);
           }
@@ -1282,7 +1284,7 @@ function updateActors(g, ext, dt, fy, time) {
               ext.fxItems.push({ x: pos[0], y: pos[1], z: pos[2], vx: k * 0.35 + a.side * 0.5, vy: 0.4, vz: k * 0.2, age: 0, life: 0.5, size: t.radius * 1.1, color: t.colors ? t.colors[0] : C.grey, shape: SHAPE.tri, rot: k * 0.6, rotSpeed: k * 2, gravity: 1.2, burst: 14 });
             }
           }
-          if (g.audio && typeof g.audio.ext === 'function') g.audio.ext(a.kind === 'kaiju' ? 'chompBig' : 'slice', {});
+          if (g.audio && typeof g.audio.ext === 'function') g.audio.ext(a.kind === 'kaiju' ? 'chompBig' : 'slice', {}, [a.x, a.y || fy, a.z]);
         }
       }
       // walk / wander off after the strike
@@ -1410,7 +1412,7 @@ export function updateWorld(g, ext, dt, fy, time, ctx) {
         shard.hitSet.add(t);
       }
       burst(g, [t.x, t.y, t.z], q.color, 14);
-      if (g.audio && typeof g.audio.ext === 'function') g.audio.ext('quillBurst', {});
+      if (g.audio && typeof g.audio.ext === 'function') g.audio.ext('quillBurst', {}, [t.x, t.y, t.z]);
     }
   }
 
@@ -1617,7 +1619,7 @@ export function updateWorld(g, ext, dt, fy, time, ctx) {
         obj.extWormCooldown = 0.9;
         burst(g, [toX, w.y, w.z], near1 ? C.pink : C.cyan, 14);
         fx(g, toX, w.y, w.z, 0.5, [1, 1, 1], 0.6, SHAPE.ring, 0, 1.2);
-        if (g.audio && typeof g.audio.ext === 'function') g.audio.ext('wormhole', {});
+        if (g.audio && typeof g.audio.ext === 'function') g.audio.ext('wormhole', {}, [toX, w.y, w.z]);
       }
     };
     for (const p of g.planets) tele(p, 'planet');

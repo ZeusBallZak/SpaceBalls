@@ -452,7 +452,7 @@ test('scene renders the Beer-labeled bottle and glass shards; main passes them i
   assert.ok(game.includes("if (wtype === 'beer') return this.fireBeerBottle("));
   assert.ok(game.includes('spawnBeerShatter(') && game.includes('updateGlassShards(') && game.includes('onBeerShatter'));
   const audio = read('src/audio.js');
-  assert.ok(audio.includes('beerThrow()') && audio.includes('beerShatter()') && audio.includes("beer: 'audio/voice/beer.wav'"));
+  assert.ok(audio.includes('beerThrow()') && audio.includes("beerShatter(kind = 'hit', pos = null) {") && audio.includes("beer: 'audio/voice/beer.wav'"));
   const shaderCheck = read('tests/shader-check.html');
   assert.ok(shaderCheck.includes('BOTTLE_VS') && shaderCheck.includes('GLASS_VS') && shaderCheck.includes("check('beer-bottle-label'") && shaderCheck.includes("check('glass-shards'"));
   assert.ok(read('README.md').includes('Beer Bottle'), 'README documents the Beer Bottle');
