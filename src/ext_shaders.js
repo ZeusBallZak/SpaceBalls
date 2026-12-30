@@ -29,7 +29,8 @@ layout(location = 3) in vec4 aParams; // size, shape, rot, stretchY
 layout(location = 4) in vec4 aExtra;  // x: per-sprite seed, yzw: shape params
 
 uniform mat4 uViewProj;
-uniform mat4 uView;
+uniform vec3 uCamRight; // per-eye camera right (world space)
+uniform vec3 uCamUp;    // per-eye camera up (world space)
 
 out vec2 vUV;
 out vec4 vColor;
@@ -37,8 +38,10 @@ out float vShape;
 out vec4 vExtra;
 
 void main() {
-  vec3 right = vec3(uView[0][0], uView[1][0], uView[2][0]);
-  vec3 up = vec3(uView[0][1], uView[1][1], uView[2][1]);
+  // Billboards use the current eye's camera basis, uploaded fresh for every
+  // XR view (same convention as all other billboard sprites in the scene).
+  vec3 right = normalize(uCamRight);
+  vec3 up = normalize(uCamUp);
   float c = cos(aParams.z);
   float s = sin(aParams.z);
   vec2 rp = vec2(aUV.x * c - aUV.y * s, aUV.x * s + aUV.y * c);

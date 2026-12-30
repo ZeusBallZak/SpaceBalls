@@ -116,14 +116,43 @@ test('extended full-screen filter pass re-binds the current eye viewport/scissor
   assert.ok(filterVs.includes('vScreen = p;') && filterVs.includes('gl_Position = vec4(p * 2.0 - 1.0, 0.0, 1.0);'), 'filter VS is a viewport-local full-screen triangle (identical in both eyes)');
 });
 
+test('extended billboard sprites billboard around each eye camera basis (per-eye uCamRight/uCamUp)', () => {
+  const shaders = read('src/ext_shaders.js');
+  const vs = shaders.slice(shaders.indexOf('export const EXT_SPRITE_VS'), shaders.indexOf('export const EXT_SPRITE_FS'));
+  for (const token of [
+    'uniform mat4 uViewProj;',
+    'uniform vec3 uCamRight; // per-eye camera right (world space)',
+    'uniform vec3 uCamUp;    // per-eye camera up (world space)',
+    'vec3 right = normalize(uCamRight);',
+    'vec3 up = normalize(uCamUp);',
+    'vec3 world = aPos + right * rp.x * aParams.x + up * rp.y * aParams.x * max(0.05, aParams.w);',
+    'gl_Position = uViewProj * vec4(world, 1.0);',
+  ]) assert.ok(vs.includes(token), 'EXT_SPRITE_VS has ' + token);
+  assert.ok(!vs.includes('uView[') && !vs.includes('uniform mat4 uView;'), 'sprite billboards no longer index a view matrix (explicit per-eye basis)');
+  const ext = read('src/ext_render.js');
+  for (const token of [
+    "gl.uniform3f(sp.u('uCamRight'), viewMatrix[0], viewMatrix[4], viewMatrix[8]);",
+    "gl.uniform3f(sp.u('uCamUp'), viewMatrix[1], viewMatrix[5], viewMatrix[9]);",
+  ]) assert.ok(ext.includes(token), 'ext_render uploads per-eye sprite camera basis: ' + token);
+  // Upload happens every renderView call (per eye), not behind the sprite upload cache.
+  const start = ext.indexOf('// ---- 2) billboard sprites');
+  const end = ext.indexOf('// ---- 3) full-screen overlays', start);
+  const sprites = ext.slice(start, end);
+  assert.ok(sprites.indexOf("sp.u('uViewProj')") < sprites.indexOf("sp.u('uCamRight')"));
+  assert.ok(sprites.indexOf("sp.u('uCamRight')") > sprites.indexOf('sp.use();') && sprites.indexOf("sp.u('uCamRight')") < sprites.indexOf('if (uploaded) {'), 'camera basis uploaded unconditionally for every eye (outside the cached VBO upload block)');
+});
+
 test('stereo HUD headless check page and docs exist', () => {
   const page = read('tests/stereo-hud-check.html');
   for (const token of [
     'new SceneRenderer(gl)',
     'viewportX: vw.vx, viewportY: 0, viewportW: W, viewportH: H',
     "ext.filter = { kind: 0, kindCode: 0, age: 1, duration: 10, intensity: 1 }",
+    'ext.vis.push({ x: 0.25, y: 1.6, z: -1.0, size: 0.28, color: [1, 0, 0], alpha: 1, shape: 5, rot: 0, stretch: 1, param: 0 });',
     'beaconL > beaconR + 1',
+    'spriteL > spriteR + 1',
     'world stereo eye order is inverted/swapped',
+    'extended sprite stereo eye order is inverted/swapped',
     'left/right filter images differ between eyes',
     "STEREO-OK '",
     "STEREO-FAIL '",

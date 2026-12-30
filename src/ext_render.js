@@ -694,7 +694,10 @@ export function drawExtRenderer(R, params) {
     if (count > 0) {
       sp.use();
       gl.uniformMatrix4fv(sp.u('uViewProj'), false, viewProj);
-      gl.uniformMatrix4fv(sp.u('uView'), false, viewMatrix);
+      // Per-eye camera basis for the billboard quads (uploaded for every view,
+      // so left and right eyes each billboard around their own eye position).
+      gl.uniform3f(sp.u('uCamRight'), viewMatrix[0], viewMatrix[4], viewMatrix[8]);
+      gl.uniform3f(sp.u('uCamUp'), viewMatrix[1], viewMatrix[5], viewMatrix[9]);
       gl.uniform1f(sp.u('uTime'), time);
       gl.bindVertexArray(R.spriteVao);
       if (uploaded) {

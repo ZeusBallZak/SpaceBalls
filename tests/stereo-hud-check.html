@@ -60,7 +60,7 @@ try {
     stickies: [], stickyShards: [], basketballs: [], shotBeams: [], smoke: [], wave: null, imploder: null,
     starFade: 0, lightningArcs: [], ships: [], comets: [], proteinBar: null, fan: null, ext,
   });
-  const renderPass = (withFilter) => {
+  const renderPass = (withFilter, spriteMode = false) => {
     gl.bindFramebuffer(gl.FRAMEBUFFER, fbo);
     gl.disable(gl.SCISSOR_TEST);
     gl.viewport(0, 0, W * 2, H);
@@ -71,9 +71,14 @@ try {
       const viewProj = m4mul(proj, v);
       const ext = createExtState();
       if (withFilter) ext.filter = { kind: 0, kindCode: 0, age: 1, duration: 10, intensity: 1 };
+      if (spriteMode) {
+        // Extended billboard sprite (EXT_SPRITE_VS/FS) to the RIGHT of centre.
+        ext.vis.push({ x: 0.25, y: 1.6, z: -1.0, size: 0.28, color: [1, 0, 0], alpha: 1, shape: 5, rot: 0, stretch: 1, param: 0 });
+        ext.visVersion = 1;
+      }
       // Bright vertical world beacon at x=+0.25, z=-1.0 (to the RIGHT of the
       // camera axes). Vertical (not depth-aligned) so its ribbon is face-on.
-      const aimBeams = [{ p0: [0.25, 1.55, -1.0], p1: [0.25, 1.65, -1.0], color: [1, 0, 0, 1], width: 0.12 }];
+      const aimBeams = spriteMode ? [] : [{ p0: [0.25, 1.55, -1.0], p1: [0.25, 1.65, -1.0], color: [1, 0, 0, 1], width: 0.12 }];
       r.renderView(emptyView(vw, v, viewProj, ext, aimBeams));
     }
   };
@@ -104,7 +109,16 @@ try {
   if (!(beaconL > 0 && beaconR > 0)) throw new Error('beacon not visible in both eyes: ' + beaconL.toFixed(1) + ' / ' + beaconR.toFixed(1));
   if (!(beaconL > beaconR + 1)) throw new Error('world stereo eye order is inverted/swapped: left ' + beaconL.toFixed(1) + ' vs right ' + beaconR.toFixed(1));
 
-  // 2) Vaporwave HUD filter: both eyes must receive the full filter (not one
+  // 2) Extended billboard sprite (EXT_SPRITE_VS/FS): must billboard per eye
+  //    and project with the correct stereo eye order too.
+  renderPass(false, true);
+  const rawS = readAll();
+  const spriteL = beaconCentroid(rawS, 0), spriteR = beaconCentroid(rawS, W);
+  log.push('spriteL=' + spriteL.toFixed(1) + ' spriteR=' + spriteR.toFixed(1));
+  if (!(spriteL > 0 && spriteR > 0)) throw new Error('extended sprite not visible in both eyes: ' + spriteL.toFixed(1) + ' / ' + spriteR.toFixed(1));
+  if (!(spriteL > spriteR + 1)) throw new Error('extended sprite stereo eye order is inverted/swapped: left ' + spriteL.toFixed(1) + ' vs right ' + spriteR.toFixed(1));
+
+  // 3) Vaporwave HUD filter: both eyes must receive the full filter (not one
   //    eye only, not mirrored/offset into the other eye's buffer).
   renderPass(true);
   const raw1 = readAll();

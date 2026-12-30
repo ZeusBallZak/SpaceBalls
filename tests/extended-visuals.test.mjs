@@ -84,7 +84,7 @@ test('new GLSL ES 3.00 shaders cover sprite billboards, makeover looks and scree
     assert.ok(EXTPLANT_FS.includes(token), 'plant fragment shader has ' + token);
   }
   // sprite program: billboarding from the view matrix + 18 procedural shapes
-  assert.ok(EXT_SPRITE_VS.includes('uViewProj') && EXT_SPRITE_VS.includes('uView') && EXT_SPRITE_VS.includes('aParams') && EXT_SPRITE_VS.includes('aColor'));
+  assert.ok(EXT_SPRITE_VS.includes('uViewProj') && EXT_SPRITE_VS.includes('uCamRight') && EXT_SPRITE_VS.includes('uCamUp') && EXT_SPRITE_VS.includes('aParams') && EXT_SPRITE_VS.includes('aColor'));
   assert.ok(EXT_SPRITE_VS.includes('aExtra') && EXT_SPRITE_VS.includes('vExtra') && EXT_SPRITE_FS.includes('uniform float uTime;'), 'per-sprite seed/extra params + time uniform for animated shapes');
   for (const k of ['shape < 0.5', 'shape < 1.5', 'shape < 2.5', 'shape < 3.5', 'shape < 4.5', 'shape < 5.5', 'shape < 6.5', 'shape < 7.5', 'shape < 8.5', 'shape < 9.5', 'shape < 10.5', 'shape < 11.5', 'shape < 12.5', 'shape < 13.5', 'shape < 14.5', 'shape < 15.5', 'shape < 16.5']) {
     assert.ok(EXT_SPRITE_FS.includes(k), 'sprite shape branch ' + k);
