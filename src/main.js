@@ -728,6 +728,12 @@ function initApp(gl) {
     gl.clearDepth(1);
     gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
 
+    // Render each WebXR view into the viewport the layer assigns to that exact
+    // view (XRViewerPose.views is ordered left/right, but getViewport(view) is
+    // the source of truth — left/right eye buffers must never be assumed or
+    // swapped). The eye scissor keeps mid-view depth clears for HUD / held
+    // items (Protein Bar, Fan) inside the current eye only, and every
+    // full-screen filter pass re-applies this viewport below.
     for (const view of views) {
       const vp = layer.getViewport(view);
       if (!vp) continue;
@@ -745,7 +751,12 @@ function initApp(gl) {
         }
       }
 
-      // 2) virtual scene with normal depth testing
+      // 2) virtual scene with normal depth testing. Enable a scissor for this
+      // eye AFTER the depth pre-pass (which disables scissor): gl.clear() is
+      // scissor-clipped but NOT viewport-clipped, so without this the Protein
+      // Bar / Fan depth clear inside one eye would wipe the other eye's depth.
+      gl.enable(gl.SCISSOR_TEST);
+      gl.scissor(vp.x, vp.y, vp.width, vp.height);
       const viewMatrix = view.transform.inverse.matrix;
       const camPos = [
         view.transform.position.x,
@@ -758,6 +769,9 @@ function initApp(gl) {
         viewMatrix,
         projMatrix: view.projectionMatrix,
         camPos,
+        eye: view.eye || 'none',
+        viewportX: vp.x,
+        viewportY: vp.y,
         viewportH: vp.height,
         viewportW: vp.width,
         time: app.worldTime,
@@ -818,6 +832,7 @@ function initApp(gl) {
         // model (glowing halo head + glowing ribbon tail + sparkles)
         comets: comets.comets.concat(game.projectiles.comets),
       });
+      gl.disable(gl.SCISSOR_TEST);
     }
 
     updateHud();
@@ -1212,6 +1227,9 @@ function initApp(gl) {
       viewMatrix: view,
       projMatrix: proj,
       camPos: eye,
+      eye: 'none',
+      viewportX: 0,
+      viewportY: 0,
       viewportH: canvas.height,
       viewportW: canvas.width,
       time: app.worldTime,

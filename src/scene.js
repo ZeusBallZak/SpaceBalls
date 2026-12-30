@@ -1708,8 +1708,11 @@ export class SceneRenderer {
     viewMatrix,
     projMatrix,
     camPos,
+    viewportX = 0,
+    viewportY = 0,
     viewportH,
     viewportW,
+    eye = 'none',
     time,
     planets,
     effects,
@@ -1767,6 +1770,37 @@ export class SceneRenderer {
   }) {
     const gl = this.gl;
     const fade = starFade === undefined ? 1 : Math.max(0, Math.min(1, starFade));
+    // Per-eye viewport guard: in XR each eye is rendered with its own
+    // XRWebGLLayer viewport (left/right regions of the shared framebuffer).
+    // Everything in this view - including full-screen HUD/filter passes and
+    // depth clears for held items - must stay inside this eye's rectangle so
+    // eyes can never bleed into or swap with each other.
+    const eyeX = Number.isFinite(viewportX) ? viewportX : 0;
+    const eyeY = Number.isFinite(viewportY) ? viewportY : 0;
+    const hasEyeViewport = viewportW > 0 && viewportH > 0;
+    if (hasEyeViewport) {
+      gl.viewport(eyeX, eyeY, viewportW, viewportH);
+      gl.enable(gl.SCISSOR_TEST);
+      gl.scissor(eyeX, eyeY, viewportW, viewportH);
+    }
+    // Re-apply this eye's viewport right before a full-screen HUD/filter pass
+    // (screen-space overlays are drawn into each eye identically, never
+    // offset or mirrored between eyes).
+    const bindFullscreenPass = () => {
+      if (!hasEyeViewport) return;
+      gl.viewport(eyeX, eyeY, viewportW, viewportH);
+      gl.enable(gl.SCISSOR_TEST);
+      gl.scissor(eyeX, eyeY, viewportW, viewportH);
+    };
+    // gl.clear() ignores the viewport and only honours the scissor box: clear
+    // depth inside this eye's rectangle only (held HUD items Protein Bar/Fan
+    // use a cleared depth buffer so they stay in front of the scene).
+    const clearDepthInEye = () => {
+      if (!hasEyeViewport) { gl.clear(gl.DEPTH_BUFFER_BIT); return; }
+      gl.enable(gl.SCISSOR_TEST);
+      gl.scissor(eyeX, eyeY, viewportW, viewportH);
+      gl.clear(gl.DEPTH_BUFFER_BIT);
+    };
 
     gl.enable(gl.DEPTH_TEST);
     gl.depthFunc(gl.LESS);
@@ -3933,7 +3967,7 @@ export class SceneRenderer {
       const bp = this.proteinProg;
       bp.use();
       gl.depthMask(true);
-      gl.clear(gl.DEPTH_BUFFER_BIT);
+      clearDepthInEye();
       gl.enable(gl.DEPTH_TEST);
       gl.depthFunc(gl.LESS);
       gl.disable(gl.BLEND);
@@ -3956,7 +3990,7 @@ export class SceneRenderer {
       const fp = this.fanProg;
       fp.use();
       gl.depthMask(true);
-      gl.clear(gl.DEPTH_BUFFER_BIT);
+      clearDepthInEye();
       gl.enable(gl.DEPTH_TEST);
       gl.depthFunc(gl.LESS);
       gl.enable(gl.BLEND);
@@ -3982,6 +4016,7 @@ export class SceneRenderer {
       if (flash > 0.004) {
         const fp = this.filterProg;
         fp.use();
+        bindFullscreenPass();
         gl.disable(gl.DEPTH_TEST);
         gl.depthMask(false);
         gl.enable(gl.BLEND);
@@ -4004,6 +4039,7 @@ export class SceneRenderer {
     if (proteinBar && proteinBar.blueIntensity > 0.004) {
       const fp = this.filterProg;
       fp.use();
+      bindFullscreenPass();
       gl.disable(gl.DEPTH_TEST);
       gl.depthMask(false);
       gl.enable(gl.BLEND);
@@ -4025,6 +4061,7 @@ export class SceneRenderer {
     if (oooColors && oooColors.intensity > 0.004) {
       const op = this.oooColorsProg;
       op.use();
+      bindFullscreenPass();
       gl.disable(gl.DEPTH_TEST);
       gl.depthMask(false);
       gl.enable(gl.BLEND);
@@ -4055,12 +4092,15 @@ export class SceneRenderer {
         ships,
         planetModel: (p) => this.planetModel(p, time),
         shipModelMatrix,
+        viewportX: eyeX,
+        viewportY: eyeY,
         viewportW,
         viewportH,
       });
     }
 
     gl.bindVertexArray(null);
+    gl.disable(gl.SCISSOR_TEST);
   }
 
   // Builds camera-facing additive ribbon quads for every spaceship thruster

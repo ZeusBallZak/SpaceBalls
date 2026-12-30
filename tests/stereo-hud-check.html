@@ -1,0 +1,128 @@
+<!doctype html>
+<html>
+<head><meta charset="utf-8"><title>STEREO running</title></head>
+<body style="margin:0;background:#000">
+<canvas id="c" width="640" height="320"></canvas>
+<script type="module">
+// Headless stereo check for the XR HUD / full-screen filter path.
+// Renders the real SceneRenderer into a side-by-side XRWebGLLayer-style
+// framebuffer (left eye viewport x=0, right eye viewport x=W > 0) and checks:
+//  1. World stereo eye order: a world beacon to the right of the view centre
+//     must project further right in the LEFT eye than in the RIGHT eye (i.e.
+//     the two eye views are not swapped).
+//  2. Vaporwave HUD filter: the full-screen filter must be present and
+//     identical in BOTH eye viewports (not missing from one eye, not bled into
+//     or swapped with the other eye's buffer).
+// Title becomes "STEREO-OK ..." or "STEREO-FAIL ...".
+import { SceneRenderer } from '../src/scene.js';
+import { m4perspective, m4lookAt, m4mul } from '../src/math.js';
+import { createExtState } from '../src/extended.js';
+
+const log = [];
+function finish(ok, msg) {
+  document.title = (ok ? 'STEREO-OK ' : 'STEREO-FAIL ') + msg + (log.length ? ' | ' + log.join(' | ') : '');
+}
+try {
+  const canvas = document.getElementById('c');
+  const gl = canvas.getContext('webgl2', { alpha: true, antialias: false, preserveDrawingBuffer: true });
+  if (!gl) throw new Error('no webgl2');
+  const r = new SceneRenderer(gl);
+  const W = 320, H = 320;
+  const tex = gl.createTexture();
+  gl.bindTexture(gl.TEXTURE_2D, tex);
+  gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, W * 2, H, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+  const rb = gl.createRenderbuffer();
+  gl.bindRenderbuffer(gl.RENDERBUFFER, rb);
+  gl.renderbufferStorage(gl.RENDERBUFFER, gl.DEPTH_COMPONENT16, W * 2, H);
+  const fbo = gl.createFramebuffer();
+  gl.bindFramebuffer(gl.FRAMEBUFFER, fbo);
+  gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, tex, 0);
+  gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.RENDERBUFFER, rb);
+  if (gl.checkFramebufferStatus(gl.FRAMEBUFFER) !== gl.FRAMEBUFFER_COMPLETE) throw new Error('fbo incomplete');
+
+  const proj = m4perspective(Math.PI / 2, 1, 0.05, 50);
+  // XRWebGLLayer-style per-view viewports: left eye x=0, right eye x=W.
+  const views = [
+    { eye: 'left', camX: -0.032, vx: 0 },
+    { eye: 'right', camX: 0.032, vx: W },
+  ];
+  const emptyView = (vw, viewMatrix, viewProj, ext, aimBeams) => ({
+    viewProj, viewMatrix, projMatrix: proj, camPos: [vw.camX, 1.6, 0.6],
+    eye: vw.eye, viewportX: vw.vx, viewportY: 0, viewportW: W, viewportH: H, time: 1,
+    planets: [], effects: null, aimBeams, debris: [], explosions: [], flames: [],
+    powerups: [], bananas: [], watermelons: [], mushrooms: [], beerBottles: [], glassShards: [],
+    cupidArrows: [], loveHearts: [], boomerangs: [], roodookens: [], suns: [], comeOverHereSpears: [],
+    flood: null, snow: null, rain: null, wind: null, rift: null, riftBolts: [], spin: null, spinBolts: [],
+    glitchBolts: [], freezes: [], iceShards: [], buzzSwarms: [], robotos: [], charlies: [], nukes: [],
+    abundance: null, oooColors: null, dance: null, ascension: null, sakura: null, disco: null,
+    stickies: [], stickyShards: [], basketballs: [], shotBeams: [], smoke: [], wave: null, imploder: null,
+    starFade: 0, lightningArcs: [], ships: [], comets: [], proteinBar: null, fan: null, ext,
+  });
+  const renderPass = (withFilter) => {
+    gl.bindFramebuffer(gl.FRAMEBUFFER, fbo);
+    gl.disable(gl.SCISSOR_TEST);
+    gl.viewport(0, 0, W * 2, H);
+    gl.clearColor(0, 0, 0, 0);
+    gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+    for (const vw of views) {
+      const v = m4lookAt([vw.camX, 1.6, 0.6], [vw.camX, 1.6, -2], [0, 1, 0]);
+      const viewProj = m4mul(proj, v);
+      const ext = createExtState();
+      if (withFilter) ext.filter = { kind: 0, kindCode: 0, age: 1, duration: 10, intensity: 1 };
+      // Bright vertical world beacon at x=+0.25, z=-1.0 (to the RIGHT of the
+      // camera axes). Vertical (not depth-aligned) so its ribbon is face-on.
+      const aimBeams = [{ p0: [0.25, 1.55, -1.0], p1: [0.25, 1.65, -1.0], color: [1, 0, 0, 1], width: 0.12 }];
+      r.renderView(emptyView(vw, v, viewProj, ext, aimBeams));
+    }
+  };
+  const readAll = () => {
+    const buf = new Uint8Array(W * 2 * H * 4);
+    gl.readPixels(0, 0, W * 2, H, gl.RGBA, gl.UNSIGNED_BYTE, buf);
+    return buf;
+  };
+  const get = (buf, x, y) => { const o = (y * W * 2 + x) * 4; return [buf[o], buf[o + 1], buf[o + 2], buf[o + 3]]; };
+  const beaconCentroid = (buf, x0) => {
+    let sum = 0, wsum = 0;
+    for (let y = 0; y < H; y++) {
+      for (let x = 0; x < W; x++) {
+        const p = get(buf, x0 + x, y);
+        const wgt = Math.max(0, p[0] - Math.max(p[1], p[2]));
+        if (wgt > 8) { sum += x * wgt; wsum += wgt; }
+      }
+    }
+    return wsum > 0 ? sum / wsum : -1;
+  };
+
+  // 1) World stereo without the filter: left eye sees the right-side beacon
+  //    further right (bigger local screen x) than the right eye.
+  renderPass(false);
+  const raw0 = readAll();
+  const beaconL = beaconCentroid(raw0, 0), beaconR = beaconCentroid(raw0, W);
+  log.push('beaconL=' + beaconL.toFixed(1) + ' beaconR=' + beaconR.toFixed(1));
+  if (!(beaconL > 0 && beaconR > 0)) throw new Error('beacon not visible in both eyes: ' + beaconL.toFixed(1) + ' / ' + beaconR.toFixed(1));
+  if (!(beaconL > beaconR + 1)) throw new Error('world stereo eye order is inverted/swapped: left ' + beaconL.toFixed(1) + ' vs right ' + beaconR.toFixed(1));
+
+  // 2) Vaporwave HUD filter: both eyes must receive the full filter (not one
+  //    eye only, not mirrored/offset into the other eye's buffer).
+  renderPass(true);
+  const raw1 = readAll();
+  const probes = [[30, 40], [160, 280], [160, 40], [290, 160], [80, 120], [240, 200]];
+  let maxDiff = 0;
+  for (const [x, y] of probes) {
+    const L = get(raw1, x, y), R = get(raw1, W + x, y);
+    const diff = Math.max(Math.abs(L[0] - R[0]), Math.abs(L[1] - R[1]), Math.abs(L[2] - R[2]), Math.abs(L[3] - R[3]));
+    maxDiff = Math.max(maxDiff, diff);
+    if (L[3] < 20 || L[0] + L[1] + L[2] < 15) throw new Error('left eye filter missing at ' + x + ',' + y + ' rgba=' + L.join(','));
+    if (R[3] < 20 || R[0] + R[1] + R[2] < 15) throw new Error('right eye filter missing at ' + x + ',' + y + ' rgba=' + R.join(','));
+  }
+  log.push('filterMaxDiff=' + maxDiff);
+  if (maxDiff > 2) throw new Error('left/right filter images differ between eyes (maxDiff=' + maxDiff + ')');
+  finish(true, 'world stereo left/right correct; vaporwave HUD present & identical in both eyes');
+} catch (e) {
+  finish(false, (e && e.message || e));
+}
+</script>
+</body>
+</html>

@@ -1273,7 +1273,7 @@ The repository-side pieces are already in place:
 | `manifest.webmanifest` | Installable PWA manifest: `name`/`short_name` SpaceBalls, root `id`/`scope`/`start_url` (`/`), `display: standalone`, `orientation: landscape`, deep-space `#05030f` theme/background, `theme_color_dark: #000000`, `icons`: `icons/icon-192.png`, `icons/icon-512.png` (`any`), `icons/icon-512-maskable.png` (`maskable`) and `icons/icon-48-monochrome.png` (`monochrome`). |
 | `index.html` + `style.css` | Minimal mixed-reality shell: the compact **`#launch-gate`** (the only 2D screen: icon, SPACEBALLS title, `Mixed Reality - Meta Quest 3 / 3S`, status line, error box, **Enter Mixed Reality** retry button, privacy-policy link), an inline XR bootstrap script that requests `immersive-ar` during HTML parsing for installed TWA launches (Digital Goods service / standalone display mode / `android-app://` referrer; skipped when offline or insecure), the in-headset DOM-overlay HUD (`#xr-overlay`) and the hidden dormant desktop HUD. **All landing/intro page markup, styles and `src/landing.js` were removed**; the Desktop Preview / Leave preview buttons are gone. |
 | `icons/icon-*.png` | Published icons (192, 512 `any`, 512 `maskable`) rendered from the designer artwork `icons/Designer.png` (1254?1254, full-bleed, fully opaque RGBA PNGs; `Designer.png` stays in the repo as source art but is excluded from deployment). The 512 px icon also serves as the 512?512 store listing icon. `scripts/generate-icons.mjs` (`npm run icons`) is only a procedural fallback and refuses to overwrite existing icons unless `--force` is passed. |
-| `sw.js` | Service worker (`spaceballs-v7-4`): precaches the app shell (HTML/CSS/manifest/privacy + all four manifest icons + every `src/*.js`; no landing.js), purges older `spaceballs-*` caches on activate, `skipWaiting()` + `clients.claim()`. Navigations and shell files are **network-first** (a deploy is picked up immediately) with a cached `index.html` fallback offline; `audio/**` is **stale-while-revalidate**; `/api/`, `/tests/`, `/.well-known/` and `sw.js` are never intercepted. **Bump `CACHE_VERSION` on every deploy.** Registered best-effort on load from `src/main.js`. |
+| `sw.js` | Service worker (`spaceballs-v7-5`): precaches the app shell (HTML/CSS/manifest/privacy + all four manifest icons + every `src/*.js`; no landing.js), purges older `spaceballs-*` caches on activate, `skipWaiting()` + `clients.claim()`. Navigations and shell files are **network-first** (a deploy is picked up immediately) with a cached `index.html` fallback offline; `audio/**` is **stale-while-revalidate**; `/api/`, `/tests/`, `/.well-known/` and `sw.js` are never intercepted. **Bump `CACHE_VERSION` on every deploy.** Registered best-effort on load from `src/main.js`. |
 | `privacy.html` | Store-ready privacy policy linked from the launch gate: no accounts/ads/analytics, no personal data collected, passthrough camera/depth data processed on-device and never recorded or transmitted, on-device cache explanation, hosting logs, data deletion requests (public GitHub issue tracker), children, changes and contact sections. |
 | `src/main.js` | App modes `gate` / `xr` / `desktop` (dormant). **Direct mixed-reality launch**: installed TWA is detected from launch signals - `window.getDigitalGoodsService` (Meta WebXR PWA guide), `matchMedia('(display-mode: standalone)')` / `fullscreen`, or `document.referrer` starting with `android-app://` (covers the store WebXR PWA **and** adb-sideloaded signed APKs where Digital Goods may be absent) - and `launchIntoMR()` / `enterXR()` request `immersive-ar` immediately after page load with no feature-detection await and no tap. A store-installed PWA without standalone display mode is also detected via `window.getDigitalGoodsService` + confirmed `immersive-ar` support. A regular browser tab with XR support shows the gate with **Enter Mixed Reality** (tap = user activation); without XR it explains Meta Quest 3 / 3S is required. If a session closes within 2.5 s of starting, the gate shows the Quest Browser v150 instant-teardown hint. **Desktop preview disabled** (`DESKTOP_PREVIEW_ENABLED = false`, no preview buttons/listeners/params). **Offline notice** + automatic retry on `online`; friendly error copy with detail + `adb reverse` hint only on `localhost`/`127.0.0.1`; hidden-session pause via `visibilitychange`. |
 | `src/xr.js` | `XRSessionController` takes an `onVisibility` callback, registers `visibilitychange` on the session (removed on `end`) and reports `session.visibilityState`. `start()` first consumes a session pre-requested by the index.html inline bootstrap (`window.__sballsXrBoot`), then falls back to its own `requestSession('immersive-ar')` attempts. Cancels viewer/controller hit-test sources on session end and drops hit-test requests that resolve after their input source disappeared. |
@@ -4147,6 +4147,39 @@ then applied to `src/ext_shaders.js` and `src/ext_render.js`:
   `ext-makeover-looks`, `ext-screen-filters`), and `tests/extended-visuals.test.mjs` verifies the new
   SDF/noise/Worley/thin-film/halftone/VHS techniques, the 18 shape ids, the 17-float sprite layout and the
   README research notes.
+
+### Stereo HUD / full-screen filter eye isolation (Vaporwave etc.)
+
+Debug pass for Vaporwave and the other screen-space HUD effects (Comic Panel, Kaleidoscope, Brain
+Freeze, Neon Overdrive, Pause, Karaoke, speed lines, blue Protein-Bar filter, Ooo the colors hue
+filter, Nuke flash, plus the Protein Bar / Fan held HUD items):
+
+- **Eye mapping verified** - the XR loop renders each `pose.views` entry with
+  `layer.getViewport(view)` -> `gl.viewport(vp.x, vp.y, vp.width, vp.height)` and its own
+  `view.transform.inverse.matrix` / `view.transform.position`; no array-order assumption or swap is
+  made. `tests/stereo-hud-check.html` renders the real `SceneRenderer` into a side-by-side
+  XRWebGLLayer-style framebuffer and verifies (a) a world beacon right of centre projects further
+  right in the LEFT eye than in the RIGHT eye (correct stereo order, `beaconL=187.7 > beaconR=181.3`),
+  and (b) the Vaporwave filter is present and pixel-identical in both eye viewports
+  (`filterMaxDiff=0`). Run it with the local server + `%TEMP%\opencode\cdp-eval.mjs`
+  (`http://localhost:8080/tests/stereo-hud-check.html STEREO`).
+- **Per-eye scissor + viewport guard** - `src/main.js` enables a scissor box for the current eye
+  after the depth pre-pass (depth.js disables scissor) and passes `eye`, `viewportX/Y/W/H` into
+  `renderer.renderView`. `src/scene.js` re-applies `gl.viewport` + `gl.scissor` for the eye and
+  `bindFullscreenPass()` rebinds it right before every full-screen HUD/filter pass (Nuke flash, blue
+  filter, Ooo the colors, extended `EXT_FILTER` Vaporwave/Comic/Kaleidoscope/...). Screen-space
+  filters stay identical in both eyes (no cross-eye bleed, mirror or swap).
+- **Held HUD items no longer wipe the other eye's depth** - Protein Bar and Fan are drawn in a
+  cleared depth buffer. `gl.clear()` ignores the viewport and only honours the scissor box, so an
+  unscissored `gl.clear(gl.DEPTH_BUFFER_BIT)` in one eye would clear the other eye's depth too.
+  `clearDepthInEye()` scissor-clips the depth clear to the current eye's rectangle, and
+  `renderView` disables the scissor at the end.
+- **Extended filter pass** - `src/ext_render.js` re-binds `params.viewportX/Y/W/H` viewport +
+  scissor before drawing `EXT_FILTER_VS/FS` and derives `uAspect` from the per-eye viewport
+  (`viewportW / viewportH`).
+- **Tests** - `tests/stereo-hud.test.mjs` (wired into `npm test`) asserts the per-eye loop mapping,
+  viewport/scissor guards, scissored held-item depth clears and `tests/stereo-hud-check.html`
+  wiring; README documents the stereo check.
 
 ### 3D spatial audio (Web Audio HRTF)
 

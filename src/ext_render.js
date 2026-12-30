@@ -722,6 +722,18 @@ export function drawExtRenderer(R, params) {
   if (f && f.intensity > 0.004) {
     const fp = R.filterProg;
     fp.use();
+    // Screen-space HUD filter (Vaporwave / Comic / Kaleidoscope / ...): re-bind
+    // the current eye's viewport + scissor and draw the full-screen triangle in
+    // each eye's rectangle so the overlay is identical in both eyes and can
+    // never bleed into or swap with the other eye.
+    const vx = Number.isFinite(params.viewportX) ? params.viewportX : 0;
+    const vy = Number.isFinite(params.viewportY) ? params.viewportY : 0;
+    const hasVp = params.viewportW > 0 && params.viewportH > 0;
+    if (hasVp) {
+      gl.viewport(vx, vy, params.viewportW, params.viewportH);
+      gl.enable(gl.SCISSOR_TEST);
+      gl.scissor(vx, vy, params.viewportW, params.viewportH);
+    }
     gl.disable(gl.DEPTH_TEST);
     gl.depthMask(false);
     gl.disable(gl.CULL_FACE);
@@ -730,7 +742,7 @@ export function drawExtRenderer(R, params) {
     gl.uniform1f(fp.u('uKind'), f.kindCode ?? 0);
     gl.uniform1f(fp.u('uTime'), time);
     gl.uniform1f(fp.u('uIntensity'), f.intensity);
-    gl.uniform1f(fp.u('uAspect'), params.viewportW > 0 && params.viewportH > 0 ? params.viewportW / params.viewportH : 1.6);
+    gl.uniform1f(fp.u('uAspect'), hasVp ? params.viewportW / params.viewportH : 1.6);
     gl.bindVertexArray(R.emptyVao);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
     gl.disable(gl.BLEND);
