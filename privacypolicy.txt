@@ -1,0 +1,139 @@
+# PRIVACY POLICY
+
+**Game:** Space Balls
+**Developer:** New Earth Games  
+**Last Updated:** 3 January 2027
+
+## 1. Introduction
+
+Welcome to Space Balls, developed and published by New Earth Games.
+
+Your privacy is important to us. This Privacy Policy explains how we collect, use, store, and protect information when you play our game through Meta Horizon and Meta Quest devices.
+
+By using our game, you acknowledge this Privacy Policy.
+
+## 2. Information We Collect
+
+Our game is designed to provide an immersive gaming experience while respecting your privacy.
+
+Depending on the features you use, the following information may be processed:
+
+**Gameplay Information**
+- Game settings and preferences.
+- Gameplay progress and statistics.
+- Scores and achievements.
+- In-game interactions and activity.
+
+**Device Information**
+- Device type and model.
+- Operating system information.
+- Application version.
+- Technical diagnostic information.
+- Error reports and crash information.
+
+**Meta Platform Information**
+
+Our game may use information provided through Meta's platform services when required for functionality, including account identifiers, usernames, and other permitted platform information.
+
+We only process information necessary to provide the game's functionality.
+
+## 3. Spatial and Motion Data
+
+Our game may use VR tracking capabilities, including headset orientation, controller movements, and spatial positioning, to deliver immersive gameplay.
+
+This information is used to operate the VR experience.
+
+Unless explicitly stated otherwise, we do not independently collect or store users' room scans, physical surroundings, or biometric information.
+
+## 4. How We Use Information
+
+Information processed by our game may be used to:
+
+- Provide and maintain gameplay functionality.
+- Save game progress and preferences.
+- Enable achievements and leaderboards where available.
+- Improve game performance and stability.
+- Identify and resolve technical problems.
+- Protect against abuse and unauthorised activity.
+- Improve the overall gaming experience.
+
+We do not sell personal information to third parties.
+
+## 5. Data Storage and Security
+
+We take reasonable measures to protect information against unauthorised access, disclosure, alteration, or destruction.
+
+Information may be processed locally on your device or through third-party services required to operate specific game features.
+
+We retain information only for as long as reasonably necessary for the purposes described in this policy or as required by applicable law.
+
+## 6. Third-Party Services
+
+Our game may operate through the Meta Horizon platform and use services provided by Meta Platforms Technologies.
+
+Meta may independently collect and process information according to its own privacy policies.
+
+We are not responsible for the independent privacy practices of third-party services.
+
+For more information about Meta's privacy practices, visit:
+
+https://www.meta.com/legal/privacy-policy/
+
+## 7. Children's Privacy
+
+Our game is intended for users who meet the applicable age requirements established by Meta and relevant local laws.
+
+We do not knowingly collect personal information directly from children in violation of applicable privacy laws.
+
+If you believe that a child has provided personal information to us inappropriately, please contact us.
+
+## 8. Your Privacy Rights
+
+Depending on your location and applicable privacy laws, you may have the right to:
+
+- Request access to personal information we hold about you.
+- Request correction of inaccurate information.
+- Request deletion of your personal information.
+- Withdraw consent where applicable.
+- Ask questions about how your information is processed.
+
+## 9. Data Deletion Requests
+
+You can request the deletion of personal information collected or stored by our game by contacting:
+
+**Email:** [Your Contact Email]
+
+Please include the game name and a description of your request.
+
+We will review and respond to your request in accordance with applicable privacy laws.
+
+Uninstalling the game may remove locally stored game data. However, it may not automatically delete information stored by third-party services or platform providers.
+
+## 10. International Data Transfers
+
+Depending on the services used, information may be processed or stored in countries outside your country of residence.
+
+Where applicable, we take reasonable steps to ensure that international transfers comply with relevant privacy and data protection requirements.
+
+## 11. Changes to This Privacy Policy
+
+We may update this Privacy Policy from time to time to reflect changes to our game, technology, services, or applicable legal requirements.
+
+Any updates will be published on this page with a revised Last Updated date.
+
+We encourage players to review this policy periodically.
+
+## 12. Contact Us
+
+If you have questions, concerns, or requests regarding this Privacy Policy or your personal information, please contact:
+
+**New Earth Games**
+
+Developer: New Earth Games  
+Email: echyrek01@gmail.com
+
+Website: https://github.com/ZeusBallZak/SpaceBalls/
+
+---
+
+© 2027 New Earth Games. All Rights Reserved.
